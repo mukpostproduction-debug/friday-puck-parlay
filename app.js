@@ -16,7 +16,7 @@
 // Week 6: Friday, Nov 13, 2026 (Edward placed $25 5-leg Betway ticket @ +5525 -> 4/5 hit, Edward sold on Ohgren!)
 // Week 7: Special Saturday NHL Edition (Sat Nov 21, 2026 — Ben placed $30 FanDuel split: $20 @ +2105 + $5 50% Boost @ +3158 + $5 top-up = $700.00!)
 // Week 8: Black Friday NHL Edition (Fri Nov 27, 2026 — Axel placed $30 Bet365 6-Legger @ +2687 -> $836.07! 1/6 hit: Ben's 12:56 PM Kobe buzzer-beater Connor Brown cashed 4 SOG / 1G.)
-// Week 9: Special Saturday Night Mulligan (Sat Dec 5, 2026 — Jackson chudded out & forgot to place Fri Dec 4's messy slip; regrouped for Saturday Night NHL w/ Jackson on probation placing!)
+// Week 9: Special Saturday Night Mulligan (Sat Dec 5, 2026 — Jackson redeemed Friday's chud & placed $30 theScore BET 6-Leg SGP+ @ +2601 -> $810.27!)
 // 6-week cycle: Ben -> Axel -> Jackson -> Will -> Alex -> Edward (repeats)
 const SQUAD = [
   { id: 'ben', name: 'Ben', initials: 'BE', color: '#ec4899', defaultRole: 'Week 1 & 7 Bettor' },
@@ -1409,6 +1409,182 @@ const DEFAULT_NOV13_SLATE = [
   }
 ];
 
+const DEFAULT_DEC05_SLATE = [
+  {
+    gameId: "TOR_CAR",
+    title: "PLAYER PROP",
+    odds: "-220",
+    awayTeam: "TOR",
+    awayName: "TOR Maple Leafs",
+    homeTeam: "CAR",
+    homeName: "CAR Hurricanes",
+    awayScore: 0,
+    homeScore: 0,
+    awaySog: 0,
+    homeSog: 0,
+    gameStatus: "pre",
+    statusDetail: "7:00 PM ET",
+    startTime: "Sat Dec 5 • 7:00 PM ET",
+    gameStateText: "7:00 PM ET",
+    legs: [
+      {
+        id: "raddysh_sog_dec05",
+        boyName: "Jackson",
+        playerName: "Darren Raddysh",
+        team: "TOR",
+        odds: "-220",
+        marketLabel: "2+ Total Shots on Goal (-220)",
+        statType: "shots",
+        target: 2,
+        apiStat: 0,
+        manualDelta: 0,
+        subDetail: "0G, 0A • 0 SOG"
+      }
+    ]
+  },
+  {
+    gameId: "COL_NYR",
+    title: "PLAYER PROP",
+    odds: "+175",
+    awayTeam: "COL",
+    awayName: "COL Avalanche",
+    homeTeam: "NYR",
+    homeName: "NYR Rangers",
+    awayScore: 0,
+    homeScore: 0,
+    awaySog: 0,
+    homeSog: 0,
+    gameStatus: "pre",
+    statusDetail: "7:00 PM ET",
+    startTime: "Sat Dec 5 • 7:00 PM ET",
+    gameStateText: "7:00 PM ET",
+    legs: [
+      {
+        id: "nelson_goals_dec05",
+        boyName: "Alex",
+        playerName: "Brock Nelson",
+        team: "COL",
+        odds: "+175",
+        marketLabel: "Player 1+ Goals (+175)",
+        statType: "goals",
+        target: 1,
+        apiStat: 0,
+        manualDelta: 0,
+        subDetail: "0G, 0A • 0 SOG"
+      }
+    ]
+  },
+  {
+    gameId: "PHI_MIN",
+    title: "SAME GAME PARLAY",
+    odds: "+188",
+    awayTeam: "PHI",
+    awayName: "PHI Flyers",
+    homeTeam: "MIN",
+    homeName: "MIN Wild",
+    awayScore: 0,
+    homeScore: 0,
+    awaySog: 0,
+    homeSog: 0,
+    gameStatus: "pre",
+    statusDetail: "8:00 PM ET",
+    startTime: "Sat Dec 5 • 8:00 PM ET",
+    gameStateText: "8:00 PM ET",
+    legs: [
+      {
+        id: "kaprizov_pts_dec05",
+        boyName: "Will",
+        playerName: "Kirill Kaprizov",
+        team: "MIN",
+        odds: "+135",
+        marketLabel: "2+ Total Points (SGP +188)",
+        statType: "points",
+        target: 2,
+        apiStat: 0,
+        manualDelta: 0,
+        subDetail: "0G, 0A • 0 SOG"
+      },
+      {
+        id: "qhughes_pts_dec05",
+        boyName: "Edward",
+        playerName: "Quinn Hughes",
+        team: "MIN",
+        odds: "-209",
+        marketLabel: "1+ Total Points (SGP +188)",
+        statType: "points",
+        target: 1,
+        apiStat: 0,
+        manualDelta: 0,
+        subDetail: "0G, 0A • 0 SOG"
+      }
+    ]
+  },
+  {
+    gameId: "DAL_VAN",
+    title: "PLAYER PROP",
+    odds: "-210",
+    awayTeam: "DAL",
+    awayName: "DAL Stars",
+    homeTeam: "VAN",
+    homeName: "VAN Canucks",
+    awayScore: 0,
+    homeScore: 0,
+    awaySog: 0,
+    homeSog: 0,
+    gameStatus: "pre",
+    statusDetail: "10:00 PM ET",
+    startTime: "Sat Dec 5 • 10:00 PM ET",
+    gameStateText: "10:00 PM ET",
+    legs: [
+      {
+        id: "robertson_sog_dec05",
+        boyName: "Ben",
+        playerName: "Jason Robertson",
+        team: "DAL",
+        odds: "-210",
+        marketLabel: "3+ Total Shots on Goal (-210)",
+        statType: "shots",
+        target: 3,
+        apiStat: 0,
+        manualDelta: 0,
+        subDetail: "0G, 0A • 0 SOG"
+      }
+    ]
+  },
+  {
+    gameId: "UTA_LAK",
+    title: "PLAYER PROP",
+    odds: "-170",
+    awayTeam: "UTA",
+    awayName: "UTA Mammoth",
+    homeTeam: "LAK",
+    homeName: "LAK Kings",
+    awayScore: 0,
+    homeScore: 0,
+    awaySog: 0,
+    homeSog: 0,
+    gameStatus: "pre",
+    statusDetail: "10:00 PM ET",
+    startTime: "Sat Dec 5 • 10:00 PM ET",
+    gameStateText: "10:00 PM ET",
+    legs: [
+      {
+        id: "guenther_pts_dec05",
+        boyName: "Axel",
+        playerName: "Dylan Guenther",
+        team: "UTA",
+        odds: "-170",
+        marketLabel: "1+ Total Points (-170)",
+        statType: "points",
+        target: 1,
+        apiStat: 0,
+        manualDelta: 0,
+        subDetail: "0G, 0A • 0 SOG"
+      }
+    ]
+  }
+];
+
 const DEFAULT_NOV27_SLATE = [
   {
     gameId: "TOR_BOS",
@@ -1778,8 +1954,20 @@ function getSlateForDate(dateStr) {
   if (dateStr === '2026-11-27') {
     return JSON.parse(JSON.stringify(DEFAULT_NOV27_SLATE));
   }
+  if (dateStr === '2026-12-05') {
+    return JSON.parse(JSON.stringify(DEFAULT_DEC05_SLATE));
+  }
   return [];
 }
+
+const KNOWN_DEC05_PLAYERS = {
+  Jackson: { name: 'Darren Raddysh', target: 2, type: 'shots', odds: '-220', label: '2+ Total Shots on Goal (-220)' },
+  Alex: { name: 'Brock Nelson', target: 1, type: 'goals', odds: '+175', label: 'Player 1+ Goals (+175)' },
+  Will: { name: 'Kirill Kaprizov', target: 2, type: 'points', odds: '+135', label: '2+ Total Points (SGP +188)' },
+  Edward: { name: 'Quinn Hughes', target: 1, type: 'points', odds: '-209', label: '1+ Total Points (SGP +188)' },
+  Ben: { name: 'Jason Robertson', target: 3, type: 'shots', odds: '-210', label: '3+ Total Shots on Goal (-210)' },
+  Axel: { name: 'Dylan Guenther', target: 1, type: 'points', odds: '-170', label: '1+ Total Points (-170)' }
+};
 
 const KNOWN_NOV27_PLAYERS = {
   Jackson: { name: 'Auston Matthews', target: 4, type: 'shots', odds: '-135', label: '4+ Shots on Goal (SGP +230)' },
@@ -1944,6 +2132,22 @@ function parsePickIntoLeg(boyName, pickObj) {
   const pickText = (pickObj.pick_text || '').trim();
   const oddsStr = (pickObj.odds || '').trim();
   const betTypeRaw = (pickObj.bet_type || pickObj.betType || '').toLowerCase();
+
+  // Official Dec 5 canonical mapping (Saturday Night Redemption theScore BET 6-Leg SGP+: $30 @ +2601 -> $810.27)
+  if (state.currentFridayStr === '2026-12-05' && KNOWN_DEC05_PLAYERS[boyName]) {
+    const known = KNOWN_DEC05_PLAYERS[boyName];
+    return {
+      id: `${boyName.toLowerCase()}_${known.type}_dec05`,
+      boyName: boyName,
+      playerName: known.name,
+      odds: known.odds,
+      marketLabel: known.label,
+      statType: known.type,
+      target: known.target,
+      apiStat: 0,
+      subDetail: '0G, 0A • 0 SOG'
+    };
+  }
 
   // Official Nov 27 canonical mapping (Black Friday Bet365 6-Legger: $30 @ +2687 -> $836.07)
   if (state.currentFridayStr === '2026-11-27' && KNOWN_NOV27_PLAYERS[boyName]) {
@@ -2330,7 +2534,8 @@ function syncTrackerFromRealPicks() {
                       state.currentFridayStr === '2026-11-06' ||
                       state.currentFridayStr === '2026-11-13' ||
                       state.currentFridayStr === '2026-11-21' ||
-                      state.currentFridayStr === '2026-11-27';
+                      state.currentFridayStr === '2026-11-27' ||
+                      state.currentFridayStr === '2026-12-05';
   if (!isKnownWeek) {
     const groupedGames = {};
     SQUAD.forEach(boy => {
@@ -2416,7 +2621,7 @@ function syncTrackerFromRealPicks() {
 }
 
 // Initialize Tracker Data from LocalStorage or Default (Purely NHL API Data-Driven)
-const TRACKER_STORAGE_KEY = "b365_sgp_tracker_data_v12";
+const TRACKER_STORAGE_KEY = "b365_sgp_tracker_data_v13";
 
 function initTrackerData() {
   const currentKey = `${TRACKER_STORAGE_KEY}_${state.currentFridayStr}`;
@@ -4625,38 +4830,62 @@ function renderTracker() {
 
   let totalOddsMulti = 15.15;
   let payout = "454.41";
+  let americanOdds = "+1414";
   if (state.masterSlip && state.masterSlip.potential_payout) {
     payout = parseFloat(state.masterSlip.potential_payout).toFixed(2);
     totalOddsMulti = parseFloat(state.masterSlip.potential_payout) / (state.stake || 1);
+    americanOdds = (state.masterSlip.total_odds && state.masterSlip.total_odds !== '--')
+      ? state.masterSlip.total_odds
+      : decimalToAmerican(totalOddsMulti);
+  } else if (state.currentFridayStr === '2026-12-05') {
+    payout = "810.27";
+    totalOddsMulti = 27.01;
+    americanOdds = "+2601";
   } else if (state.currentFridayStr === '2026-11-27') {
     payout = "836.07";
     totalOddsMulti = 27.87;
+    americanOdds = "+2687";
   } else if (state.currentFridayStr === '2026-11-21') {
     payout = "700.00";
     totalOddsMulti = 23.33;
+    americanOdds = "+2233";
   } else if (state.currentFridayStr === '2026-11-13') {
     payout = "1406.25";
     totalOddsMulti = 56.25;
+    americanOdds = "+5525";
   } else if (state.currentFridayStr === '2026-11-06') {
     payout = "454.41";
     totalOddsMulti = 15.15;
+    americanOdds = "+1414";
   } else if (state.currentFridayStr === '2026-10-30') {
     payout = "748.20";
     totalOddsMulti = 24.94;
+    americanOdds = "+2394";
   } else if (state.currentFridayStr === '2026-10-23') {
     payout = "408.35";
     totalOddsMulti = 13.61;
+    americanOdds = "+1261";
   } else if (state.currentFridayStr === '2026-10-16') {
     payout = "262.50";
     totalOddsMulti = 10.50;
+    americanOdds = "+950";
   } else if (state.currentFridayStr === '2026-10-02') {
     payout = "80.00";
     totalOddsMulti = 16.00;
+    americanOdds = "+1500";
+  } else {
+    const legsList = SQUAD.map(b => state.legs[b.name]).filter(Boolean);
+    const calc = calculateParlayTotals(legsList, state.stake);
+    if (calc.count > 0) {
+      payout = calc.payout.toFixed(2);
+      totalOddsMulti = calc.decimal;
+      americanOdds = calc.american;
+    }
   }
   DOM.trackerWagerDisplay.textContent = `$${state.stake.toFixed(2)}`;
   DOM.trackerReturnDisplay.textContent = `$${payout}`;
-  DOM.trackerTotalOddsBadge.textContent = `${totalOddsMulti.toFixed(2)}x`;
-  DOM.navLiveMultiplier.textContent = `${totalOddsMulti.toFixed(2)}x`;
+  DOM.trackerTotalOddsBadge.textContent = `${americanOdds} • ${totalOddsMulti.toFixed(2)}x`;
+  DOM.navLiveMultiplier.textContent = americanOdds;
 
   if (hitLegs === totalLegs && totalLegs > 0) {
     DOM.ticketStatusBanner.innerHTML = `<span class="banner-icon-wrap">${getIcon('trophy')}</span> ALL ${totalLegs} LEGS HIT! PAYOUT: $${payout}`;
@@ -4768,6 +4997,7 @@ const TEAM_ABBR_ALIASES = {
   NJ: "NJD",
   SJ: "SJS",
   LA: "LAK",
+  UTAH: "UTA",
   CAL: "CGY",
   WIN: "WPG"
 };
@@ -5616,6 +5846,15 @@ function formatGameTime(utcString) {
   }
 }
 
+const DEFAULT_DEC05_PICKS = {
+  Jackson: { user_name: 'Jackson', boy: 'Jackson', game: 'TOR @ CAR', game_title: 'TOR Maple Leafs @ CAR Hurricanes', bet_type: 'Player Prop', pick_text: 'Darren Raddysh — 2+ Shots on Goal', odds: '-220', chirp: 'welp ig this', locked: true },
+  Alex: { user_name: 'Alex', boy: 'Alex', game: 'COL @ NYR', game_title: 'COL Avalanche @ NYR Rangers', bet_type: 'Player Prop', pick_text: 'Brock Nelson — 1+ Goals', odds: '+175', chirp: '', locked: true },
+  Will: { user_name: 'Will', boy: 'Will', game: 'PHI @ MIN', game_title: 'PHI Flyers @ MIN Wild', bet_type: 'Player Prop', pick_text: 'Kirill Kaprizov — 2+ Points', odds: '+135', chirp: 'What’s that new game where you try to guess the most rare/niche thing?', locked: true },
+  Edward: { user_name: 'Edward', boy: 'Edward', game: 'PHI @ MIN', game_title: 'PHI Flyers @ MIN Wild', bet_type: 'Player Prop', pick_text: 'Quinn Hughes — 1+ Points', odds: '-209', chirp: 'Little Caesar’s - need I say more?', locked: true },
+  Ben: { user_name: 'Ben', boy: 'Ben', game: 'DAL @ VAN', game_title: 'DAL Stars @ VAN Canucks', bet_type: 'Player Prop', pick_text: 'Jason Robertson — 3+ Shots on Goal', odds: '-210', chirp: 'Come on Ryan', locked: true },
+  Axel: { user_name: 'Axel', boy: 'Axel', game: 'UTA @ LAK', game_title: 'UTA Mammoth @ LAK Kings', bet_type: 'Player Prop', pick_text: 'Dylan Guenther — 1+ Points', odds: '-170', chirp: 'Dylan Goather', locked: true }
+};
+
 const DEFAULT_NOV27_PICKS = {
   Axel: { user_name: 'Axel', boy: 'Axel', game: 'NYR @ CHI', game_title: 'NYR Rangers @ CHI Blackhawks', bet_type: 'Player Prop', pick_text: 'Alexis Lafreniere — 1+ Points', odds: '-200', chirp: 'laf it up', locked: true },
   Alex: { user_name: 'Alex', boy: 'Alex', game: 'SEA @ EDM', game_title: 'SEA Kraken @ EDM Oilers', bet_type: 'Player Prop', pick_text: 'Evan Bouchard — 2+ Points', odds: '+180', chirp: 'Thinking with my cock, not my brain', locked: true },
@@ -5765,6 +6004,16 @@ const DEFAULT_MASTER_SLIPS = {
     total_odds: '+2687',
     potential_payout: 836.07,
     notes: 'Settled - Lost on Bet365 ($30 @ +2687 -> $836.07 • 1 of 6 hit: Ben cashed his 12:56 PM Kobe buzzer-beater Connor Brown 4 SOG / 1G; Matthews, Pastrnak, Kaprizov, Lafreniere & Bouchard missed)'
+  },
+  '2026-12-05': {
+    id: '2026-12-05',
+    week_date: '2026-12-05',
+    bettor_name: 'Jackson',
+    status: 'placed',
+    stake: 30,
+    total_odds: '+2601',
+    potential_payout: 810.27,
+    notes: 'Saturday Night Redemption SGP+ placed on theScore BET by Jackson ($30.00 @ +2601 -> $810.27 potential payout)'
   }
 };
 
@@ -5804,7 +6053,12 @@ function loadLocalData(dateStr) {
       state.isPlaced = !!parsed.isPlaced;
       // If an official placed/settled master slip exists in code, ensure local draft upgrades cleanly
       if (state.masterSlip && ['placed', 'won', 'lost'].includes(state.masterSlip.status)) {
-        if (!state.isPlaced || (state.masterSlip.stake && state.stake !== state.masterSlip.stake)) {
+        if (dateStr === '2026-12-05') {
+          state.legs = JSON.parse(JSON.stringify(DEFAULT_DEC05_PICKS));
+          state.stake = 30;
+          state.isPlaced = true;
+          saveLocalData(dateStr);
+        } else if (!state.isPlaced || (state.masterSlip.stake && state.stake !== state.masterSlip.stake)) {
           state.isPlaced = true;
           state.stake = state.masterSlip.stake || defaultStakeForDate;
           if (dateStr === '2026-11-21' && Object.keys(state.legs).length < 6) {
@@ -5818,7 +6072,11 @@ function loadLocalData(dateStr) {
   }
 
   // Prepopulate if opening canonical weeks
-  if (dateStr === '2026-11-27') {
+  if (dateStr === '2026-12-05') {
+    state.legs = JSON.parse(JSON.stringify(DEFAULT_DEC05_PICKS));
+    state.stake = 30;
+    state.isPlaced = true;
+  } else if (dateStr === '2026-11-27') {
     state.legs = JSON.parse(JSON.stringify(DEFAULT_NOV27_PICKS));
     state.stake = 30;
     state.isPlaced = true;
@@ -6903,6 +7161,19 @@ function setupSupabaseRealtime() {
               renderAll();
             }
           }
+          return;
+        }
+        if (row.id === state.currentFridayStr && payload.new) {
+          state.masterSlip = payload.new;
+          if (payload.new.stake) state.stake = parseFloat(payload.new.stake) || state.stake;
+          if (['placed', 'won', 'lost'].includes(String(payload.new.status || '').toLowerCase())) {
+            state.isPlaced = true;
+            saveLocalData(state.currentFridayStr);
+            syncTrackerFromRealPicks();
+            saveTrackerData();
+          }
+          renderAll();
+          renderTracker();
         }
       })
       .subscribe();
@@ -7184,7 +7455,7 @@ function renderBettorBanner() {
   } else if (weekNum === 2) {
     DOM.bettorDesc.innerHTML = `Week 1 was placed by Ben. For Week 2, <strong>${bettor.name}</strong> placed the 5-leg parlay ticket ($${state.stake} total wager).`;
   } else if (state.currentFridayStr === WEEK9_SAT_DATE) {
-    DOM.bettorDesc.innerHTML = `<strong>Saturday Night Redemption Slate!</strong> After chudding out and forgetting to submit Friday’s messy slip (plus panic-picking 0-SOG Jack Quinn at 6:47 PM), <strong>${bettor.name}</strong> is on probation and back on deck to <em>actually place</em> tonight’s <strong>$${state.stake}.00 6-leg Saturday ticket</strong>!`;
+    DOM.bettorDesc.innerHTML = `<strong>Saturday Night Redemption Slate!</strong> <strong>${bettor.name}</strong> redeemed Friday’s chud and locked in tonight’s <strong>$30.00 theScore BET 6-Leg SGP+</strong> (@ <strong>+2601</strong> → <strong>$810.27 potential payout</strong>)!`;
   } else if (state.currentFridayStr === '2026-11-27') {
     DOM.bettorDesc.innerHTML = `Black Friday NHL Edition! <strong>${bettor.name}</strong> locked in the <strong>$30.00 Bet365 6-Legger</strong> (@ +2687 → <strong>$836.07</strong>) — 1 of 6 hit (Ben’s 12:56 PM "Kobe" buzzer-beater Connor Brown cashed 4 SOG / 1G!).`;
   } else if (state.currentFridayStr === '2026-11-21') {
@@ -7264,10 +7535,10 @@ function renderSportsbookTicket() {
   const hasValidMasterOdds = state.masterSlip && state.masterSlip.total_odds && state.masterSlip.total_odds !== '--';
   const displayOdds = hasValidMasterOdds
     ? state.masterSlip.total_odds
-    : (state.currentFridayStr === '2026-11-27' ? '+2687' : (state.currentFridayStr === '2026-11-21' ? '+2233' : (state.currentFridayStr === '2026-11-13' ? '+5525' : (state.currentFridayStr === '2026-11-06' ? '+1414' : (state.currentFridayStr === '2026-10-30' ? '+2394' : totals.american)))));
+    : (state.currentFridayStr === '2026-12-05' ? '+2601' : (state.currentFridayStr === '2026-11-27' ? '+2687' : (state.currentFridayStr === '2026-11-21' ? '+2233' : (state.currentFridayStr === '2026-11-13' ? '+5525' : (state.currentFridayStr === '2026-11-06' ? '+1414' : (state.currentFridayStr === '2026-10-30' ? '+2394' : totals.american))))));
   const displayPayout = (state.masterSlip && state.masterSlip.potential_payout)
     ? parseFloat(state.masterSlip.potential_payout)
-    : (state.currentFridayStr === '2026-11-27' ? 836.07 : (state.currentFridayStr === '2026-11-21' ? 700.00 : (state.currentFridayStr === '2026-11-13' ? 1406.25 : (state.currentFridayStr === '2026-11-06' ? 454.41 : (state.currentFridayStr === '2026-10-30' ? 748.20 : totals.payout)))));
+    : (state.currentFridayStr === '2026-12-05' ? 810.27 : (state.currentFridayStr === '2026-11-27' ? 836.07 : (state.currentFridayStr === '2026-11-21' ? 700.00 : (state.currentFridayStr === '2026-11-13' ? 1406.25 : (state.currentFridayStr === '2026-11-06' ? 454.41 : (state.currentFridayStr === '2026-10-30' ? 748.20 : totals.payout))))));
   const displayProfit = displayPayout - state.stake;
   const displayDecimal = displayPayout / (state.stake || 1);
 
@@ -8395,7 +8666,7 @@ function setupEvents() {
   });
 }
 
-const APP_BUILD_VERSION = '7.12';
+const APP_BUILD_VERSION = '7.13';
 
 async function checkLiveAppVersion() {
   try {
