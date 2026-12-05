@@ -8395,8 +8395,42 @@ function setupEvents() {
   });
 }
 
+const APP_BUILD_VERSION = '7.12';
+
+async function checkLiveAppVersion() {
+  try {
+    const res = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data && data.version && data.version !== APP_BUILD_VERSION) {
+      const guardKey = `bts_reloaded_to_${data.version}`;
+      if (!sessionStorage.getItem(guardKey)) {
+        sessionStorage.setItem(guardKey, '1');
+        const url = new URL(window.location.href);
+        url.searchParams.set('v', data.version);
+        window.location.replace(url.toString());
+      }
+    }
+  } catch (e) {}
+}
+
 // INITIALIZATION
 window.addEventListener('DOMContentLoaded', () => {
+  checkLiveAppVersion();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkLiveAppVersion();
+  });
+  const brandZone = document.querySelector('.brand-zone');
+  if (brandZone) {
+    brandZone.style.cursor = 'pointer';
+    brandZone.title = 'Tap to refresh latest slate';
+    brandZone.addEventListener('click', () => {
+      const url = new URL(window.location.href);
+      url.searchParams.set('v', String(Date.now()));
+      window.location.replace(url.toString());
+    });
+  }
+
   // Purge any local draft from erased Chud Friday (2026-12-04)
   try {
     localStorage.removeItem('bet_the_show_2026-12-04_v8');
