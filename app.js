@@ -5029,15 +5029,21 @@ async function fetchAllLiveStats(isManualClick = false) {
   let updatedPlayers = 0;
   let espnSucceeded = false;
   const compactDate = (state.currentFridayStr || '').replace(/-/g, '');
-  const baseEspnUrl = "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard";
+  const baseEspnUrl = "https://site.web.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard";
+  const fallbackEspnUrl = "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard";
   const datedEspnUrl = compactDate ? `${baseEspnUrl}?dates=${compactDate}` : baseEspnUrl;
+  const datedFallbackUrl = compactDate ? `${fallbackEspnUrl}?dates=${compactDate}` : fallbackEspnUrl;
 
   try {
     let espnResp = null;
     try {
       espnResp = await fetch(datedEspnUrl);
     } catch (e) {
-      if (!compactDate) espnResp = await fetch(baseEspnUrl);
+      try {
+        espnResp = await fetch(datedFallbackUrl);
+      } catch (e2) {
+        if (!compactDate) espnResp = await fetch(baseEspnUrl);
+      }
     }
     if (espnResp && espnResp.ok) {
       let scoreboard = await espnResp.json();
@@ -5091,8 +5097,13 @@ async function fetchAllLiveStats(isManualClick = false) {
           });
 
           if (stateType !== 'pre') {
-            const summaryResp = await fetch(`https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/summary?event=${event.id}`);
-            if (summaryResp.ok) {
+            let summaryResp = null;
+            try {
+              summaryResp = await fetch(`https://site.web.api.espn.com/apis/site/v2/sports/hockey/nhl/summary?event=${event.id}`);
+            } catch (eSum) {
+              summaryResp = await fetch(`https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/summary?event=${event.id}`);
+            }
+            if (summaryResp && summaryResp.ok) {
               const summaryData = await summaryResp.json();
               const latestGame = state.trackerData.find(g =>
                 abbrevs.includes(normalizeTeamAbbr(g.awayTeam)) && abbrevs.includes(normalizeTeamAbbr(g.homeTeam))
@@ -5412,7 +5423,7 @@ async function fetchFridayNhlGames(dateStr, isSilentRefresh = false) {
   }
 
   const compactDate = dateStr.replace(/-/g, '');
-  const baseScheduleUrl = `https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard`;
+  const baseScheduleUrl = `https://site.web.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard`;
   const espnScheduleUrl = `${baseScheduleUrl}?dates=${compactDate}`;
 
   try {
@@ -6210,7 +6221,7 @@ async function fetchWeek7DualSlates() {
     renderWeek7VoteArena();
   }
 
-  const baseUrl = 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard';
+  const baseUrl = 'https://site.web.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard';
   try {
     const [thuRes, satRes] = await Promise.allSettled([
       fetch(`${baseUrl}?dates=20261119`),
@@ -8666,7 +8677,7 @@ function setupEvents() {
   });
 }
 
-const APP_BUILD_VERSION = '7.13';
+const APP_BUILD_VERSION = '7.14';
 
 async function checkLiveAppVersion() {
   try {
