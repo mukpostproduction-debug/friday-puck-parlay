@@ -1,0 +1,83 @@
+{
+  "archived_at": "2026-12-05T09:12:00-05:00",
+  "original_week_date": "2026-12-04",
+  "rescheduled_to": "2026-12-05",
+  "pool_week": 9,
+  "assigned_bettor": "Jackson",
+  "status": "voided_unplaced_chud_friday",
+  "summary": "Jackson chudded out and forgot to place the Friday Dec 4 parlay on the sportsbook. Overall messy Friday: Alex forgot to submit a leg, Edward locked in Pavel Buchnevich Over 0.5 Points (+125) who did not play (DNP), and Jackson's 6:47 PM ET last-second pick (Jack Quinn Over 2.5 SOG @ -150) finished with 0 SOG (0G, 2A, 0 SOG in 15:16 TOI) — meaning Jackson forgetting to place the bet accidentally saved the squad $30 despite Will (Cutter Gauthier 1G), Axel (Jimmy Snuggerud 2G), and Ben (Zach Benson 2G, 2A = 4 PTS) all cashing for cardio.",
+  "nhl_scoreboard_2026_12_04": [
+    { "game": "SJS @ NYI", "final": "SJS 3 - NYI 2", "venue": "UBS Arena" },
+    { "game": "CHI @ STL", "final": "STL 3 - CHI 0", "venue": "Enterprise Center" },
+    { "game": "BUF @ VAN", "final": "BUF 6 - VAN 4", "venue": "Rogers Arena" },
+    { "game": "SEA @ ANA", "final": "ANA 7 - SEA 4", "venue": "Honda Center" }
+  ],
+  "submitted_legs_from_supabase": [
+    {
+      "id": "ece0a379-6310-47ca-a341-28854d631171",
+      "week_date": "2026-12-04",
+      "user_name": "Will",
+      "game_title": "SEA Kraken @ ANA Ducks",
+      "pick_text": "Cutter Anytime goalscorer",
+      "odds": "-120",
+      "bet_type": "Player Prop",
+      "chirp": "Tempted to take first goal scorer for -700…",
+      "created_at": "2026-12-04T17:29:01.162807+00:00",
+      "hypothetical_boxscore_result": "WOULD HAVE HIT (1G, 1A, 7 SOG in 18:01 TOI)"
+    },
+    {
+      "id": "25a93d41-a039-49d0-a915-ea8f7aba2507",
+      "week_date": "2026-12-04",
+      "user_name": "Axel",
+      "game_title": "CHI Blackhawks @ STL Blues",
+      "pick_text": "Jimmy Snuggerud anytime goalscorer",
+      "odds": "2.40",
+      "bet_type": "Player Prop",
+      "chirp": "Jimmy dat Sni***r",
+      "created_at": "2026-12-04T23:10:21.307643+00:00",
+      "hypothetical_boxscore_result": "WOULD HAVE HIT (2G, 1A, 5 SOG in 18:42 TOI)"
+    },
+    {
+      "id": "3b8a9fe9-a473-4253-8318-0056dd3b3928",
+      "week_date": "2026-12-04",
+      "user_name": "Edward",
+      "game_title": "CHI Blackhawks @ STL Blues",
+      "pick_text": "Pavel Buchnevich over .5 points",
+      "odds": "+125",
+      "bet_type": "Player Prop",
+      "chirp": "7 game point streak, points in 8 of his last 11 against Chicago - need I say moreeeeee",
+      "created_at": "2026-12-04T23:11:09.443119+00:00",
+      "hypothetical_boxscore_result": "DNP / VOID (Did Not Play)"
+    },
+    {
+      "id": "04447862-240a-4d53-82c5-143c59fbd945",
+      "week_date": "2026-12-04",
+      "user_name": "Ben",
+      "game_title": "BUF Sabres @ VAN Canucks",
+      "pick_text": "Zach Benson 1+ Point",
+      "odds": "-225",
+      "bet_type": "Player Prop",
+      "chirp": "Please daddy",
+      "created_at": "2026-12-04T23:12:17.463856+00:00",
+      "hypothetical_boxscore_result": "WOULD HAVE HIT (2G, 2A = 4 PTS, 3 SOG in 18:41 TOI)"
+    },
+    {
+      "id": "38b243cc-7f1b-4e46-9495-93153b9858b8",
+      "week_date": "2026-12-04",
+      "user_name": "Jackson",
+      "game_title": "BUF Sabres @ VAN Canucks",
+      "pick_text": "Jack Quinn Over 2.5 SOG",
+      "odds": "-150",
+      "bet_type": "Player Prop",
+      "chirp": "",
+      "created_at": "2026-12-04T23:47:35.971685+00:00",
+      "hypothetical_boxscore_result": "FLOPPED / MISSED (0G, 2A, 0 SOG in 15:16 TOI)"
+    }
+  ],
+  "missing_players": [
+    {
+      "user_name": "Alex",
+      "reason": "Forgot to submit a Friday pick"
+    }
+  ]
+}

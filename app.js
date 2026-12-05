@@ -15,7 +15,8 @@
 // Week 5: Friday, Nov 6, 2026 (Alex placed $30 6-leg ticket — CASHED $454.41!)
 // Week 6: Friday, Nov 13, 2026 (Edward placed $25 5-leg Betway ticket @ +5525 -> 4/5 hit, Edward sold on Ohgren!)
 // Week 7: Special Saturday NHL Edition (Sat Nov 21, 2026 — Ben placed $30 FanDuel split: $20 @ +2105 + $5 50% Boost @ +3158 + $5 top-up = $700.00!)
-// Week 8: Black Friday NHL Edition (Fri Nov 27, 2026 — Axel placed $30 Bet365 6-Legger @ +2687 -> $836.07! Ben MIA past 1 PM cutoff -> Connor Brown subbed in.)
+// Week 8: Black Friday NHL Edition (Fri Nov 27, 2026 — Axel placed $30 Bet365 6-Legger @ +2687 -> $836.07! 1/6 hit: Ben's 12:56 PM Kobe buzzer-beater Connor Brown cashed 4 SOG / 1G.)
+// Week 9: Special Saturday Night Mulligan (Sat Dec 5, 2026 — Jackson chudded out & forgot to place Fri Dec 4's messy slip; regrouped for Saturday Night NHL w/ Jackson on probation placing!)
 // 6-week cycle: Ben -> Axel -> Jackson -> Will -> Alex -> Edward (repeats)
 const SQUAD = [
   { id: 'ben', name: 'Ben', initials: 'BE', color: '#ec4899', defaultRole: 'Week 1 & 7 Bettor' },
@@ -41,6 +42,28 @@ const WEEK7_SPLIT_ROLLOVER_AT = new Date('2026-11-20T06:00:00-05:00'); // Fri 6:
 const WEEK7_VOTE_LOCK_AT = new Date('2026-11-18T20:00:00-05:00'); // Wed, Nov 18, 2026 @ 8:00 PM ET
 const WEEK7_VOTE_STORAGE_KEY = 'bts_week7_day_vote_v1';
 
+// WEEK 9 SPECIAL SATURDAY NIGHT MULLIGAN CONFIGURATION
+// (Jackson chudded out & forgot to place Friday Dec 4's messy slip -> erased & regrouped to Saturday Dec 5!)
+const WEEK9_FRIDAY_ANCHOR = '2026-12-04';
+const WEEK9_SAT_DATE = '2026-12-05';
+
+// Preserved Hall-of-Shame Archive of Friday, Dec 4, 2026 (Erased from active pool, kept for chirping Jackson)
+const ARCHIVED_VOID_DEC04_2026 = {
+  originalDate: '2026-12-04',
+  rescheduledTo: '2026-12-05',
+  assignedBettor: 'Jackson',
+  headline: 'THE DEC 4 CHUD INCIDENT — UNPLACED & ERASED',
+  roastSummary: "Jackson completely chudded out and forgot to place the Friday ticket. Honestly a blessing in disguise: Alex ghosted completely, Edward locked in a healthy scratch (Pavel Buchnevich DNP), and Jackson's own 6:47 PM panic pick (Jack Quinn O2.5 SOG) recorded ZERO shots on goal anyway — meaning Jackson's brain fart accidentally saved the squad $30 while Will (Cutter 1G), Axel (Snuggerud 2G), and Ben (Benson 4 PTS) did cardio for nothing.",
+  picks: [
+    { boy: 'Will', game: 'SEA @ ANA', pick: 'Cutter Gauthier — Anytime Goalscorer', odds: '-120', chirp: 'Tempted to take first goal scorer for -700…', audit: '1G, 1A, 7 SOG (WOULD HAVE HIT ✓)', badgeClass: 'hit' },
+    { boy: 'Axel', game: 'CHI @ STL', pick: 'Jimmy Snuggerud — Anytime Goalscorer', odds: '+140 (2.40x)', chirp: 'Jimmy dat Sni***r', audit: '2G, 1A, 5 SOG (WOULD HAVE HIT ✓)', badgeClass: 'hit' },
+    { boy: 'Ben', game: 'BUF @ VAN', pick: 'Zach Benson — 1+ Points', odds: '-225', chirp: 'Please daddy', audit: '2G, 2A = 4 PTS (WOULD HAVE HIT ✓)', badgeClass: 'hit' },
+    { boy: 'Edward', game: 'CHI @ STL', pick: 'Pavel Buchnevich — Over 0.5 Points', odds: '+125', chirp: '7 game point streak, points in 8 of his last 11 against Chicago - need I say moreeeeee', audit: 'DID NOT PLAY / SCRATCHED (VOID)', badgeClass: 'void' },
+    { boy: 'Jackson', game: 'BUF @ VAN', pick: 'Jack Quinn — Over 2.5 SOG (6:47 PM panic pick)', odds: '-150', chirp: '(Forgot to place the actual parlay 💀)', audit: '0G, 2A, 0 SOG (TOTAL FLOP ✕)', badgeClass: 'miss' },
+    { boy: 'Alex', game: 'MIA', pick: 'Forgot to submit a Friday pick', odds: '--', chirp: 'No-show on Friday', audit: 'DNS / FORGOT TO BET', badgeClass: 'void' }
+  ]
+};
+
 function isValidWeek7VoteChoice(val) {
   return val === WEEK7_THU_DATE || val === WEEK7_SAT_DATE || val === WEEK7_SPLIT_CHOICE;
 }
@@ -59,10 +82,17 @@ function isWeek7DateStr(dateStr) {
   return dateStr === WEEK7_THU_DATE || dateStr === WEEK7_FRIDAY_ANCHOR || dateStr === WEEK7_SAT_DATE;
 }
 
+function isWeek9DateStr(dateStr) {
+  return dateStr === WEEK9_FRIDAY_ANCHOR || dateStr === WEEK9_SAT_DATE;
+}
+
 function toCanonicalFridayDate(dateOrStr) {
   const iso = typeof dateOrStr === 'string' ? dateOrStr : formatDateISO(dateOrStr);
   if (isWeek7DateStr(iso)) {
     return parseLocalISODate(WEEK7_FRIDAY_ANCHOR);
+  }
+  if (isWeek9DateStr(iso)) {
+    return parseLocalISODate(WEEK9_FRIDAY_ANCHOR);
   }
   const d = typeof dateOrStr === 'string' ? parseLocalISODate(dateOrStr) : new Date(dateOrStr);
   d.setHours(12, 0, 0, 0);
@@ -71,7 +101,7 @@ function toCanonicalFridayDate(dateOrStr) {
 
 function getDayLabelForDateStr(dateStr) {
   if (dateStr === WEEK7_THU_DATE) return 'Thursday';
-  if (dateStr === WEEK7_SAT_DATE) return 'Saturday';
+  if (dateStr === WEEK7_SAT_DATE || dateStr === WEEK9_SAT_DATE) return 'Saturday';
   return 'Friday';
 }
 
@@ -100,7 +130,8 @@ const state = {
   // Stats & Leaderboard historical data
   statsHistory: [],
   payoutLog: {},              // Map of winning week dateStr -> { boyName: { paid: bool, paidAt: isoStr } }
-  selectedHistoryWeek: 7,     // Default to latest settled week (Week 7) for single-week view
+  selectedHistoryWeek: 8,     // Default to latest settled week (Week 8) for single-week view
+  showDec04CrimeScene: false, // Toggle for viewing Jackson's erased Dec 4 Chud Friday archive
   // Week 7 Special Thursday vs. Saturday Vote State
   week7Vote: {
     votes: {},                // Map of boyName -> { choice: '2026-11-19' | '2026-11-21', updatedAt: '' }
@@ -207,6 +238,9 @@ function resolvePoolWeekDate(canonicalFriDate, now = new Date()) {
   if (iso === WEEK7_FRIDAY_ANCHOR) {
     return parseLocalISODate(getResolvedWeek7DateStr(now));
   }
+  if (iso === WEEK9_FRIDAY_ANCHOR) {
+    return parseLocalISODate(WEEK9_SAT_DATE);
+  }
   return canonicalFriDate;
 }
 
@@ -226,6 +260,10 @@ function getActiveFridayDate(refDate = new Date()) {
   // On Sunday Nov 22: if Week 7 included Saturday Nov 21 (Sat Only or $15+$15 Split), keep Sat Nov 21 visible!
   if (refISO === '2026-11-22' && (getWinningWeek7Mode(refDate) === WEEK7_SAT_DATE || isWeek7SplitMode(refDate))) {
     return parseLocalISODate(WEEK7_SAT_DATE);
+  }
+  // Week 9 Special Saturday Night Mulligan (Sat Dec 5, 2026): keep Saturday Dec 5 active all week & through Sunday Dec 6!
+  if (refISO >= '2026-11-28' && refISO <= '2026-12-06') {
+    return parseLocalISODate(WEEK9_SAT_DATE);
   }
 
   const day = d.getDay(); // 0 = Sun, 1 = Mon, 2 = Tue, 3 = Wed, 4 = Thu, 5 = Fri, 6 = Sat
@@ -342,13 +380,28 @@ function formatWeekDateStr(str) {
 
 // ODDS CONVERSION & PARLAY MATH
 function americanToDecimal(odds) {
-  const num = parseFloat(odds);
+  const raw = String(odds ?? '').trim();
+  const num = parseFloat(raw);
   if (isNaN(num) || num === 0) return 1.0;
+  // Support European/Bet365 decimal odds input (e.g. "2.40" -> 2.40x) when no +/- prefix and < 50
+  if (!raw.startsWith('+') && !raw.startsWith('-') && num > 1.0 && Math.abs(num) < 50) {
+    return num;
+  }
   if (num > 0) {
     return 1 + (num / 100);
   } else {
     return 1 + (100 / Math.abs(num));
   }
+}
+
+function formatOddsAmericanDisplay(odds) {
+  const raw = String(odds ?? '').trim();
+  if (!raw) return '--';
+  const num = parseFloat(raw);
+  if (!isNaN(num) && !raw.startsWith('+') && !raw.startsWith('-') && num > 1.0 && Math.abs(num) < 50) {
+    return decimalToAmerican(num);
+  }
+  return (raw.startsWith('-') || raw.startsWith('+')) ? raw : `+${raw}`;
 }
 
 function decimalToAmerican(decimal) {
@@ -1365,14 +1418,14 @@ const DEFAULT_NOV27_SLATE = [
     awayName: "TOR Maple Leafs",
     homeTeam: "BOS",
     homeName: "BOS Bruins",
-    awayScore: 0,
-    homeScore: 0,
-    awaySog: 0,
-    homeSog: 0,
-    gameStatus: "live",
-    statusDetail: "1:00 PM ET",
+    awayScore: 3,
+    homeScore: 1,
+    awaySog: 28,
+    homeSog: 24,
+    gameStatus: "final",
+    statusDetail: "Final",
     startTime: "Fri Nov 27 • 1:00 PM ET",
-    gameStateText: "1:00 PM ET",
+    gameStateText: "TOR 3 - BOS 1 (Final)",
     legs: [
       {
         id: "matthews_sog_nov27",
@@ -1385,7 +1438,7 @@ const DEFAULT_NOV27_SLATE = [
         target: 4,
         apiStat: 0,
         manualDelta: 0,
-        subDetail: "0G, 0A • 0 SOG"
+        subDetail: "0G, 0A • 0 SOG • 19:39 TOI"
       },
       {
         id: "pastrnak_ast_nov27",
@@ -1398,7 +1451,7 @@ const DEFAULT_NOV27_SLATE = [
         target: 1,
         apiStat: 0,
         manualDelta: 0,
-        subDetail: "0G, 0A • 0 SOG"
+        subDetail: "0G, 0A • 0 SOG • 05:50 TOI"
       }
     ]
   },
@@ -1410,14 +1463,14 @@ const DEFAULT_NOV27_SLATE = [
     awayName: "CGY Flames",
     homeTeam: "NJD",
     homeName: "NJD Devils",
-    awayScore: 0,
-    homeScore: 0,
-    awaySog: 0,
-    homeSog: 0,
-    gameStatus: "live",
-    statusDetail: "1:00 PM ET",
+    awayScore: 3,
+    homeScore: 5,
+    awaySog: 26,
+    homeSog: 33,
+    gameStatus: "final",
+    statusDetail: "Final",
     startTime: "Fri Nov 27 • 1:00 PM ET",
-    gameStateText: "1:00 PM ET",
+    gameStateText: "CGY 3 - NJD 5 (Final)",
     legs: [
       {
         id: "cbrown_sog_nov27",
@@ -1428,9 +1481,9 @@ const DEFAULT_NOV27_SLATE = [
         marketLabel: "2+ Shots on Goal (-156 • 12:56 PM Buzzer)",
         statType: "shots",
         target: 2,
-        apiStat: 0,
+        apiStat: 4,
         manualDelta: 0,
-        subDetail: "0G, 0A • 0 SOG"
+        subDetail: "1G, 0A • 4 SOG • 18:40 TOI"
       }
     ]
   },
@@ -1442,14 +1495,14 @@ const DEFAULT_NOV27_SLATE = [
     awayName: "COL Avalanche",
     homeTeam: "MIN",
     homeName: "MIN Wild",
-    awayScore: 0,
-    homeScore: 0,
-    awaySog: 0,
-    homeSog: 0,
-    gameStatus: "pre",
-    statusDetail: "4:00 PM ET",
+    awayScore: 4,
+    homeScore: 3,
+    awaySog: 35,
+    homeSog: 29,
+    gameStatus: "final",
+    statusDetail: "Final/SO",
     startTime: "Fri Nov 27 • 4:00 PM ET",
-    gameStateText: "4:00 PM ET",
+    gameStateText: "COL 4 - MIN 3 (Final/SO)",
     legs: [
       {
         id: "kaprizov_pts_nov27",
@@ -1462,7 +1515,7 @@ const DEFAULT_NOV27_SLATE = [
         target: 1,
         apiStat: 0,
         manualDelta: 0,
-        subDetail: "0G, 0A • 0 SOG"
+        subDetail: "0G, 0A • 0 SOG • 24:03 TOI"
       }
     ]
   },
@@ -1474,14 +1527,14 @@ const DEFAULT_NOV27_SLATE = [
     awayName: "NYR Rangers",
     homeTeam: "CHI",
     homeName: "CHI Blackhawks",
-    awayScore: 0,
-    homeScore: 0,
-    awaySog: 0,
-    homeSog: 0,
-    gameStatus: "pre",
-    statusDetail: "5:30 PM ET",
+    awayScore: 1,
+    homeScore: 2,
+    awaySog: 30,
+    homeSog: 27,
+    gameStatus: "final",
+    statusDetail: "Final",
     startTime: "Fri Nov 27 • 5:30 PM ET",
-    gameStateText: "5:30 PM ET",
+    gameStateText: "NYR 1 - CHI 2 (Final)",
     legs: [
       {
         id: "lafreniere_pts_nov27",
@@ -1494,7 +1547,7 @@ const DEFAULT_NOV27_SLATE = [
         target: 1,
         apiStat: 0,
         manualDelta: 0,
-        subDetail: "0G, 0A • 0 SOG"
+        subDetail: "0G, 0A • 4 SOG • 22:01 TOI"
       }
     ]
   },
@@ -1506,14 +1559,14 @@ const DEFAULT_NOV27_SLATE = [
     awayName: "SEA Kraken",
     homeTeam: "EDM",
     homeName: "EDM Oilers",
-    awayScore: 0,
-    homeScore: 0,
-    awaySog: 0,
-    homeSog: 0,
-    gameStatus: "pre",
-    statusDetail: "8:00 PM ET",
+    awayScore: 4,
+    homeScore: 2,
+    awaySog: 27,
+    homeSog: 34,
+    gameStatus: "final",
+    statusDetail: "Final",
     startTime: "Fri Nov 27 • 8:00 PM ET",
-    gameStateText: "8:00 PM ET",
+    gameStateText: "SEA 4 - EDM 2 (Final)",
     legs: [
       {
         id: "bouchard_pts_nov27",
@@ -1524,9 +1577,9 @@ const DEFAULT_NOV27_SLATE = [
         marketLabel: "2+ Points (+180)",
         statType: "points",
         target: 2,
-        apiStat: 0,
+        apiStat: 1,
         manualDelta: 0,
-        subDetail: "0G, 0A • 0 SOG"
+        subDetail: "0G, 1A • 2 SOG • 25:55 TOI"
       }
     ]
   }
@@ -1854,7 +1907,20 @@ const PLAYER_NICKNAME_ALIASES = {
   'bedsy': 'Connor Bedard',
   'pasta': 'David Pastrnak',
   'ovi': 'Alex Ovechkin',
-  'sid': 'Sidney Crosby'
+  'sid': 'Sidney Crosby',
+  'snuggerud': 'Jimmy Snuggerud',
+  'buchnevich': 'Pavel Buchnevich',
+  'papi': 'Auston Matthews',
+  'matthews': 'Auston Matthews',
+  'willy': 'William Nylander',
+  'nylander': 'William Nylander',
+  'marner': 'Mitch Marner',
+  'knies': 'Matthew Knies',
+  'tavares': 'John Tavares',
+  'aho': 'Sebastian Aho',
+  'svech': 'Andrei Svechnikov',
+  'svechnikov': 'Andrei Svechnikov',
+  'jarvis': 'Seth Jarvis'
 };
 
 function resolveTeamFromPickText(pickText) {
@@ -2350,7 +2416,7 @@ function syncTrackerFromRealPicks() {
 }
 
 // Initialize Tracker Data from LocalStorage or Default (Purely NHL API Data-Driven)
-const TRACKER_STORAGE_KEY = "b365_sgp_tracker_data_v11";
+const TRACKER_STORAGE_KEY = "b365_sgp_tracker_data_v12";
 
 function initTrackerData() {
   const currentKey = `${TRACKER_STORAGE_KEY}_${state.currentFridayStr}`;
@@ -2391,7 +2457,7 @@ function loadAragonDemoSlate() {
 // =============================================================================
 // 7. SQUAD STATS & LEADERBOARD HISTORICAL ENGINE
 // =============================================================================
-const STATS_STORAGE_KEY = "bts_squad_stats_history_v13";
+const STATS_STORAGE_KEY = "bts_squad_stats_history_v14";
 const PAYOUT_LOG_STORAGE_KEY = "bts_payout_settlement_log_v1";
 const PAYOUT_LOG_SUPABASE_ID = "payout_log_v1";
 
@@ -2759,6 +2825,24 @@ const DEFAULT_STATS_HISTORY = [
       { boy: 'Alex', pick: 'WSH @ BOS Under 6.5 Total Goals', odds: '-106', result: 'miss' },
       { boy: 'Ben', pick: 'Jackson LaCombe — 1+ Points', odds: '-172', result: 'miss' },
       { boy: 'Edward', pick: 'Cutter Gauthier — 4+ Shots on Goal', odds: '-125', result: 'miss' }
+    ]
+  },
+  {
+    weekNum: 8,
+    dateStr: '2026-11-27',
+    bettor: 'Axel',
+    stake: 30,
+    totalOdds: '+2687',
+    payout: 0,
+    result: 'loss',
+    notes: 'Black Friday NHL Edition! Axel placed a $30 Bet365 6-Legger (@ +2687 -> $836.07 potential return). Ironically, only 1 of 6 legs hit — Ben cashed his 12:56 PM "Kobe" buzzer-beater Connor Brown (1G, 4 SOG), while Matthews (0 SOG), Pastrnak (0A in 5:50 TOI), Kaprizov (0 PTS), Lafreniere (0 PTS), and Bouchard (1 PT) all missed.',
+    legs: [
+      { boy: 'Axel', pick: 'Alexis Lafreniere — 1+ Points', odds: '-200', result: 'miss' },
+      { boy: 'Jackson', pick: 'Auston Matthews — 4+ Shots on Goal', odds: '-135', result: 'miss' },
+      { boy: 'Will', pick: 'David Pastrnak — 1+ Assists', odds: '-130', result: 'miss' },
+      { boy: 'Alex', pick: 'Evan Bouchard — 2+ Points', odds: '+180', result: 'miss' },
+      { boy: 'Ben', pick: 'Connor Brown — 2+ Shots on Goal', odds: '-156', result: 'hit' },
+      { boy: 'Edward', pick: 'Kirill Kaprizov — 1+ Points', odds: '-455', result: 'miss' }
     ]
   }
 ];
@@ -5233,6 +5317,21 @@ const DEFAULT_NOV21_GAMES = [
   { id: 2026020372, startTimeUTC: '2026-11-22T03:00:00Z', venue: 'SAP Center at San Jose', away: { abbrev: 'SEA', name: 'Kraken', place: 'Seattle', logo: NHL_LOGO('SEA') }, home: { abbrev: 'SJS', name: 'Sharks', place: 'San Jose', logo: NHL_LOGO('SJS') } }
 ];
 
+const DEFAULT_DEC05_GAMES = [
+  { id: 2026020464, startTimeUTC: '2026-12-05T18:00:00Z', venue: 'TD Garden', away: { abbrev: 'DET', name: 'Red Wings', place: 'Detroit', logo: NHL_LOGO('DET') }, home: { abbrev: 'BOS', name: 'Bruins', place: 'Boston', logo: NHL_LOGO('BOS') } },
+  { id: 2026020465, startTimeUTC: '2026-12-05T18:00:00Z', venue: 'Centre Bell', away: { abbrev: 'FLA', name: 'Panthers', place: 'Florida', logo: NHL_LOGO('FLA') }, home: { abbrev: 'MTL', name: 'Canadiens', place: 'Montréal', logo: NHL_LOGO('MTL') } },
+  { id: 2026020466, startTimeUTC: '2026-12-05T19:00:00Z', venue: 'Bridgestone Arena', away: { abbrev: 'CBJ', name: 'Blue Jackets', place: 'Columbus', logo: NHL_LOGO('CBJ') }, home: { abbrev: 'NSH', name: 'Predators', place: 'Nashville', logo: NHL_LOGO('NSH') } },
+  { id: 2026020467, startTimeUTC: '2026-12-05T20:00:00Z', venue: 'PPG Paints Arena', away: { abbrev: 'NJD', name: 'Devils', place: 'New Jersey', logo: NHL_LOGO('NJD') }, home: { abbrev: 'PIT', name: 'Penguins', place: 'Pittsburgh', logo: NHL_LOGO('PIT') } },
+  { id: 2026020468, startTimeUTC: '2026-12-05T20:30:00Z', venue: 'Scotiabank Saddledome', away: { abbrev: 'WSH', name: 'Capitals', place: 'Washington', logo: NHL_LOGO('WSH') }, home: { abbrev: 'CGY', name: 'Flames', place: 'Calgary', logo: NHL_LOGO('CGY') } },
+  { id: 2026020469, startTimeUTC: '2026-12-06T00:00:00Z', venue: 'Canadian Tire Centre', away: { abbrev: 'TBL', name: 'Lightning', place: 'Tampa Bay', logo: NHL_LOGO('TBL') }, home: { abbrev: 'OTT', name: 'Senators', place: 'Ottawa', logo: NHL_LOGO('OTT') } },
+  { id: 2026020470, startTimeUTC: '2026-12-06T00:00:00Z', venue: 'Madison Square Garden', away: { abbrev: 'COL', name: 'Avalanche', place: 'Colorado', logo: NHL_LOGO('COL') }, home: { abbrev: 'NYR', name: 'Rangers', place: 'New York', logo: NHL_LOGO('NYR') } },
+  { id: 2026020471, startTimeUTC: '2026-12-06T00:00:00Z', venue: 'Lenovo Center', away: { abbrev: 'TOR', name: 'Maple Leafs', place: 'Toronto', logo: NHL_LOGO('TOR') }, home: { abbrev: 'CAR', name: 'Hurricanes', place: 'Carolina', logo: NHL_LOGO('CAR') } },
+  { id: 2026020472, startTimeUTC: '2026-12-06T00:00:00Z', venue: 'T-Mobile Arena', away: { abbrev: 'WPG', name: 'Jets', place: 'Winnipeg', logo: NHL_LOGO('WPG') }, home: { abbrev: 'VGK', name: 'Golden Knights', place: 'Vegas', logo: NHL_LOGO('VGK') } },
+  { id: 2026020473, startTimeUTC: '2026-12-06T01:00:00Z', venue: 'Grand Casino Arena', away: { abbrev: 'PHI', name: 'Flyers', place: 'Philadelphia', logo: NHL_LOGO('PHI') }, home: { abbrev: 'MIN', name: 'Wild', place: 'Minnesota', logo: NHL_LOGO('MIN') } },
+  { id: 2026020474, startTimeUTC: '2026-12-06T03:00:00Z', venue: 'Crypto.com Arena', away: { abbrev: 'UTA', name: 'Mammoth', place: 'Utah', logo: NHL_LOGO('UTA') }, home: { abbrev: 'LAK', name: 'Kings', place: 'Los Angeles', logo: NHL_LOGO('LAK') } },
+  { id: 2026020475, startTimeUTC: '2026-12-06T03:00:00Z', venue: 'Rogers Arena', away: { abbrev: 'DAL', name: 'Stars', place: 'Dallas', logo: NHL_LOGO('DAL') }, home: { abbrev: 'VAN', name: 'Canucks', place: 'Vancouver', logo: NHL_LOGO('VAN') } }
+];
+
 function getFallbackGames(dateStr) {
   if (dateStr === '2026-10-02') {
     return [
@@ -5372,6 +5471,9 @@ function getFallbackGames(dateStr) {
   }
   if (dateStr === '2026-11-21') {
     return JSON.parse(JSON.stringify(DEFAULT_NOV21_GAMES));
+  }
+  if (dateStr === '2026-12-05') {
+    return JSON.parse(JSON.stringify(DEFAULT_DEC05_GAMES));
   }
   return [];
 }
@@ -5658,11 +5760,11 @@ const DEFAULT_MASTER_SLIPS = {
     id: '2026-11-27',
     week_date: '2026-11-27',
     bettor_name: 'Axel',
-    status: 'placed',
+    status: 'lost',
     stake: 30,
     total_odds: '+2687',
     potential_payout: 836.07,
-    notes: 'Black Friday Bet365 6-Legger placed by Axel ($30 @ +2687 -> $836.07 • Ben hit the 12:56 PM buzzer beater, sus Axel bailed him out & sauced him Connor Brown)'
+    notes: 'Settled - Lost on Bet365 ($30 @ +2687 -> $836.07 • 1 of 6 hit: Ben cashed his 12:56 PM Kobe buzzer-beater Connor Brown 4 SOG / 1G; Matthews, Pastrnak, Kaprizov, Lafreniere & Bouchard missed)'
   }
 };
 
@@ -6527,8 +6629,57 @@ function buildDoubleheaderSwitcherHtml() {
   `;
 }
 
+window.toggleDec04CrimeScene = function() {
+  state.showDec04CrimeScene = !state.showDec04CrimeScene;
+  renderWeek7SettledBanner();
+  playSound('click');
+};
+
 function renderWeek7SettledBanner() {
   if (!DOM.week7VoteSettledBanner) return;
+
+  // Week 9 Special Saturday Night Mulligan — Official Chud Alert roasting Jackson for forgetting Friday's bet!
+  if (state.currentFridayStr === WEEK9_SAT_DATE) {
+    const archive = ARCHIVED_VOID_DEC04_2026;
+    const isExpanded = !!state.showDec04CrimeScene;
+    DOM.week7VoteSettledBanner.style.display = 'block';
+    DOM.week7VoteSettledBanner.className = 'chud-alert-banner';
+    DOM.week7VoteSettledBanner.innerHTML = `
+      <div class="chud-alert-top">
+        <div class="chud-alert-text">
+          <span class="chud-alert-pill">${getIcon('alert')} OFFICIAL CHUD ALERT • FRIDAY ERASED</span>
+          <span>
+            <strong>Jackson</strong> chudded out hard yesterday and completely <strong>forgot to place Friday’s ticket</strong> — capping off an all-time circus where <strong>Alex</strong> ghosted, <strong>Edward</strong> bet on a healthy scratch (<em>Pavel Buchnevich DNP</em>), and <strong>Jackson’s</strong> own 6:47 PM panic pick (<em>Jack Quinn O2.5 SOG</em>) recorded <strong>0.0 shots on goal</strong> anyway (lowkey saving the squad $30 while Will, Axel &amp; Ben hit for cardio). We regroup for <strong>Saturday Night NHL</strong> — Jackson is on probation and placing tonight’s $30 6-legger!
+          </span>
+        </div>
+        <button type="button" class="nhl-action-btn secondary chud-receipt-btn" onclick="toggleDec04CrimeScene()">
+          <span class="bts-icon">${getIcon('slip')}</span>
+          <span>${isExpanded ? 'Hide Friday Crime Scene' : 'View Erased Friday Receipt'}</span>
+        </button>
+      </div>
+      ${isExpanded ? `
+        <div class="chud-crime-scene">
+          <div class="chud-crime-header">
+            <span>ARCHIVED &amp; VOIDED: FRIDAY, DEC 4, 2026 (UNPLACED — $0 WAGERED)</span>
+            <span>SAVED BY JACKSON’S BRAIN FART</span>
+          </div>
+          <div class="chud-crime-grid">
+            ${archive.picks.map(item => `
+              <div class="chud-crime-row">
+                <div class="chud-crime-left">
+                  <span class="chud-crime-boy">${escapeHTML(item.boy)}</span>
+                  <span class="chud-crime-pick">${escapeHTML(item.pick)} <span class="chud-crime-game">(${escapeHTML(item.game)} • ${escapeHTML(item.odds)})</span></span>
+                </div>
+                <span class="chud-crime-badge ${item.badgeClass}">${escapeHTML(item.audit)}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : ''}
+    `;
+    return;
+  }
+
   if (!isWeek7DateStr(state.currentFridayStr) || isViewingWeek7Vote() || (state.isPlaced && !isWeek7SplitMode())) {
     DOM.week7VoteSettledBanner.style.display = 'none';
     DOM.week7VoteSettledBanner.innerHTML = '';
@@ -6933,7 +7084,7 @@ function renderSquadLegs() {
               <div class="pick-headline">${escapeHTML(leg.pick_text)}</div>
             </div>
             <div class="odds-pill-box">
-              <div class="odds-num">${leg.odds.startsWith('-') || leg.odds.startsWith('+') ? leg.odds : '+' + leg.odds}</div>
+              <div class="odds-num">${formatOddsAmericanDisplay(leg.odds)}</div>
               <div class="odds-dec-sub">${decOdds}x</div>
             </div>
           </div>
@@ -6979,7 +7130,9 @@ function renderSquadLegs() {
           </div>
 
           <div class="empty-action-row">
-            <span class="empty-state-text">No pick locked in yet for Week ${state.weekNumber || 3}.</span>
+            <span class="empty-state-text">${state.currentFridayStr === WEEK9_SAT_DATE && boy.name === 'Jackson'
+              ? 'Forgot to place Friday’s slip AND bricked 0-SOG Jack Quinn 💀 Redeem yourself tonight.'
+              : `No pick locked in yet for Week ${state.weekNumber || 9} (${getDayLabelForDateStr(state.currentFridayStr)}).`}</span>
             <button class="lock-in-leg-btn add-leg-btn" data-boy="${boy.name}">
               + Lock In Leg
             </button>
@@ -7030,8 +7183,10 @@ function renderBettorBanner() {
     DOM.bettorDesc.innerHTML = `Inaugural Friday Puck Parlay! <strong>${bettor.name}</strong> placed the original 5-guy Bet365 ticket ($${state.stake} total wager).`;
   } else if (weekNum === 2) {
     DOM.bettorDesc.innerHTML = `Week 1 was placed by Ben. For Week 2, <strong>${bettor.name}</strong> placed the 5-leg parlay ticket ($${state.stake} total wager).`;
+  } else if (state.currentFridayStr === WEEK9_SAT_DATE) {
+    DOM.bettorDesc.innerHTML = `<strong>Saturday Night Redemption Slate!</strong> After chudding out and forgetting to submit Friday’s messy slip (plus panic-picking 0-SOG Jack Quinn at 6:47 PM), <strong>${bettor.name}</strong> is on probation and back on deck to <em>actually place</em> tonight’s <strong>$${state.stake}.00 6-leg Saturday ticket</strong>!`;
   } else if (state.currentFridayStr === '2026-11-27') {
-    DOM.bettorDesc.innerHTML = `Black Friday NHL Edition! <strong>${bettor.name}</strong> locked in the <strong>$30.00 Bet365 6-Legger</strong> (@ +2687 → <strong>$836.07 payout</strong>). <em>Ben technically hit the 12:56 PM buzzer beater ("Kobe"), though it's heavily suspected Axel bailed him out & sauced him Connor Brown.</em>`;
+    DOM.bettorDesc.innerHTML = `Black Friday NHL Edition! <strong>${bettor.name}</strong> locked in the <strong>$30.00 Bet365 6-Legger</strong> (@ +2687 → <strong>$836.07</strong>) — 1 of 6 hit (Ben’s 12:56 PM "Kobe" buzzer-beater Connor Brown cashed 4 SOG / 1G!).`;
   } else if (state.currentFridayStr === '2026-11-21') {
     DOM.bettorDesc.innerHTML = `Special <strong>Saturday NHL Edition</strong>! <strong>${bettor.name}</strong> locked in the full <strong>$30.00 ($5/guy) FanDuel SGP+ split</strong> ($20 @ +2105 + $5 w/ 50% Boost @ +3158 + $5 top-up = <strong>$700.00 payout</strong> • +2233 effective).`;
   } else if (state.currentFridayStr === '2026-11-13') {
@@ -7228,6 +7383,9 @@ function renderRotationSchedule() {
         const resDate = parseLocalISODate(getResolvedWeek7DateStr());
         dateFormatted = resDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
       }
+    } else if (canonicalISO === WEEK9_FRIDAY_ANCHOR) {
+      const resDate9 = parseLocalISODate(WEEK9_SAT_DATE);
+      dateFormatted = resDate9.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
     }
     const isCurrent = canonicalISO === currentCanonicalISO;
     const weekNum = getFridayDiffWeeks(fri) + 1;
@@ -7342,7 +7500,17 @@ function loadBoyModalFields(boyName, defaultGame = null) {
     DOM.oddsInput.value = '';
     DOM.chirpInput.value = '';
     DOM.betTypeInput.value = 'Player Prop';
-    if (defaultGame) DOM.gameSelect.value = defaultGame;
+    if (defaultGame) {
+      let matchedVal = defaultGame;
+      const opts = Array.from(DOM.gameSelect.options || []);
+      const exactOpt = opts.find(o => o.value === defaultGame);
+      if (!exactOpt && defaultGame.includes('@')) {
+        const [aRaw, hRaw] = defaultGame.split('@').map(s => s.trim().split(/\s+/)[0]);
+        const foundOpt = opts.find(o => o.value.startsWith(aRaw + ' ') && o.value.includes('@ ' + hRaw + ' '));
+        if (foundOpt) matchedVal = foundOpt.value;
+      }
+      DOM.gameSelect.value = matchedVal;
+    }
   }
 
   document.querySelectorAll('.bet-type-btn').forEach(c => {
@@ -7423,7 +7591,14 @@ function generateGroupChirp() {
   const splitSuffix = inSplitWeek7 ? (state.currentFridayStr === WEEK7_THU_DATE ? ' (Doubleheader Part 1/2)' : ' (Doubleheader Part 2/2)') : '';
 
   let msg = '';
-  if (missing.length === 0) {
+  if (state.currentFridayStr === WEEK9_SAT_DATE) {
+    if (missing.length === 0) {
+      msg = `[BET THE SHOW — SATURDAY REDEMPTION] ALL 6 LEGS ARE LOCKED IN! Somebody physically watch @${bettor.name} press "Place Bet" on the $${state.stake} ticket tonight so he doesn't chud out two nights in a row 💀🏒`;
+    } else {
+      const names = missing.map(b => `@${b.name}`).join(', ');
+      msg = `[BET THE SHOW — SATURDAY MULLIGAN] Friday has been wiped after @Jackson chudded out and forgot to place the slip (thank god for his 0-SOG Jack Quinn flop 💀). ${names} — lock in your Saturday Night NHL leg ($${state.stake} pool) and @${bettor.name} is ACTUALLY placing the bet tonight!`;
+    }
+  } else if (missing.length === 0) {
     msg = `[BET THE SHOW] ALL 6 LEGS ARE LOCKED IN! @${bettor.name} is on deck to place ${dayLabel}'s $${state.stake} ticket${splitSuffix} on his sportsbook right now! Let's get that bag guys.`;
   } else {
     const names = missing.map(b => `@${b.name}`).join(', ');
@@ -8222,6 +8397,13 @@ function setupEvents() {
 
 // INITIALIZATION
 window.addEventListener('DOMContentLoaded', () => {
+  // Purge any local draft from erased Chud Friday (2026-12-04)
+  try {
+    localStorage.removeItem('bet_the_show_2026-12-04_v8');
+    localStorage.removeItem('b365_sgp_tracker_data_v11_2026-12-04');
+    localStorage.removeItem(`${TRACKER_STORAGE_KEY}_2026-12-04`);
+  } catch (e) {}
+
   initWeek7VoteState();
 
   // Automatically rollover to the active pool week (Week 7 Vote until Wed Nov 18 @ 8 PM ET, then winning Thu/Sat):

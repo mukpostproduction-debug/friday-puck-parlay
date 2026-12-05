@@ -6003,3 +6003,163 @@ span svg,
     text-align: center;
   }
 }
+
+/* ==========================================================================
+   WEEK 9 CHUD ALERT BANNER & ARCHIVED FRIDAY CRIME SCENE RECEIPT
+   ========================================================================== */
+.chud-alert-banner {
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  background: var(--red-alert-light);
+  border: 1px solid var(--red-alert-border);
+  border-left: 4px solid var(--red-alert);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-subtle);
+}
+
+.chud-alert-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.chud-alert-text {
+  flex: 1 1 520px;
+  font-size: 0.84rem;
+  line-height: 1.48;
+  color: var(--text-main);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chud-alert-pill {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-sports);
+  font-size: 0.71rem;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 4px;
+  background: var(--red-alert);
+  color: #ffffff;
+}
+
+.chud-receipt-btn {
+  align-self: center;
+  white-space: nowrap;
+  background: #ffffff !important;
+  border: 1px solid var(--border-medium) !important;
+  color: var(--text-main) !important;
+}
+
+.chud-crime-scene {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: #ffffff;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.chud-crime-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-family: var(--font-sports);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  color: var(--text-secondary);
+}
+
+.chud-crime-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chud-crime-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  background: var(--nhl-subcard);
+  border-radius: 6px;
+  font-size: 0.80rem;
+}
+
+.chud-crime-left {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.chud-crime-boy {
+  font-family: var(--font-sports);
+  font-weight: 800;
+  color: var(--text-main);
+  min-width: 58px;
+}
+
+.chud-crime-pick {
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.chud-crime-game {
+  color: var(--text-secondary);
+  font-weight: 500;
+  font-size: 0.75rem;
+}
+
+.chud-crime-badge {
+  font-family: var(--font-sports);
+  font-size: 0.70rem;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.chud-crime-badge.hit {
+  background: var(--green-win-light);
+  color: var(--green-win);
+  border: 1px solid var(--green-win-border);
+}
+
+.chud-crime-badge.miss {
+  background: var(--red-alert-light);
+  color: var(--red-alert);
+  border: 1px solid var(--red-alert-border);
+}
+
+.chud-crime-badge.void {
+  background: var(--gold-odds-bg);
+  color: var(--gold-odds);
+  border: 1px solid var(--gold-odds-border);
+}
+
+@media (max-width: 560px) {
+  .chud-receipt-btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .chud-crime-badge {
+    white-space: normal;
+  }
+}

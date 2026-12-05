@@ -204,3 +204,43 @@
 | **Ben** | J.T. Miller — Over 1.5 Shots on Goal (NYR @ VAN) | `-140` | Shots on Goal | **✅ HIT** |
 | **Jackson** | Adin Hill — Over 22.5 Total Saves (NSH @ VGK) | `-120` | Goalie Saves | **✅ HIT** |
 | **Axel** | Victor Olofsson — Over 2.5 Shots on Goal (NSH @ VGK) | `+125` | Shots on Goal | **✅ HIT** |
+
+### Week 7 • 2026-11-21 (Special Saturday NHL Edition) — **❌ PARLAY SOLD (1/6 HITS)**
+- **Master Bettor:** Ben | **Book:** FanDuel (SGP+ Split) | **Stake:** \$30.00 | **Combined Odds:** `+2233` | **Potential Payout:** \$700.00
+
+| Squad Member | Official Pick & Matchup | Odds | Market | Status |
+| :--- | :--- | :---: | :--- | :---: |
+| **Axel** | Alex DeBrincat — 1+ Points (NYI @ DET) | `-222` | Points | **✅ HIT** |
+| **Will** | Matthew Schaefer — 3+ Shots on Goal (NYI @ DET) | `-150` | Shots on Goal | **❌ MISS** |
+| **Jackson** | Toronto Maple Leafs ML (CBJ @ TOR) | `-122` | Moneyline | **❌ MISS** |
+| **Alex** | WSH @ BOS Under 6.5 Total Goals | `-106` | Total Goals | **❌ MISS** |
+| **Ben** | Jackson LaCombe — 1+ Points (ANA @ UTA) | `-172` | Points | **❌ MISS** |
+| **Edward** | Cutter Gauthier — 4+ Shots on Goal (ANA @ UTA) | `-125` | Shots on Goal | **❌ MISS** |
+
+### Week 8 • 2026-11-27 (Black Friday NHL Edition) — **❌ PARLAY SOLD (1/6 HITS)**
+- **Master Bettor:** Axel | **Book:** Bet365 | **Stake:** \$30.00 | **Combined Odds:** `+2687` | **Potential Payout:** \$836.07
+
+| Squad Member | Official Pick & Matchup | Odds | Market | Status |
+| :--- | :--- | :---: | :--- | :---: |
+| **Ben** | Connor Brown — 2+ Shots on Goal (CGY @ NJD) | `-156` | Shots on Goal | **✅ HIT** |
+| **Axel** | Alexis Lafreniere — 1+ Points (NYR @ CHI) | `-200` | Points | **❌ MISS** |
+| **Jackson** | Auston Matthews — 4+ Shots on Goal (TOR @ BOS) | `-135` | Shots on Goal | **❌ MISS** |
+| **Will** | David Pastrnak — 1+ Assists (TOR @ BOS) | `-130` | Assists | **❌ MISS** |
+| **Edward** | Kirill Kaprizov — 1+ Points (COL @ MIN) | `-455` | Points | **❌ MISS** |
+| **Alex** | Evan Bouchard — 2+ Points (SEA @ EDM) | `+180` | Points | **❌ MISS** |
+
+---
+
+## 🚨 HALL OF SHAME FOOTNOTE: 2026-12-04 — "THE CHUD FRIDAY MULLIGAN" (VOIDED / UNPLACED)
+- **Assigned Master Bettor:** Jackson | **Actual Stake Placed:** `$0.00` (**FORGOT TO PLACE THE BET** 💀)
+- **Resolution:** Erased from official pool standings and regrouped to **Week 9 Special Saturday Night NHL (`2026-12-05`)** with Jackson still on the button. Full raw Supabase dump preserved in `data/voided_2026-12-04_chud_friday.json`.
+- **What Happened:** Jackson completely chudded out on Friday night and forgot to submit the parlay on his sportsbook. In hindsight, his brain fart saved the boys \$30: Alex forgot to submit a pick, Edward bet on a healthy scratch (*Pavel Buchnevich DNP*), and Jackson's own 6:47 PM panic pick (*Jack Quinn Over 2.5 SOG*) recorded **0 shots on goal** anyway — spoiling what would have been cardio hits from Will (*Cutter Gauthier 1G*), Axel (*Jimmy Snuggerud 2G*), and Ben (*Zach Benson 2G, 2A = 4 PTS*).
+
+| Squad Member | Erased Friday Pick (2026-12-04) | Odds | Hypothetical Boxscore Audit |
+| :--- | :--- | :---: | :--- |
+| **Will** | Cutter Gauthier — Anytime Goalscorer (SEA @ ANA) | `-120` | `1G, 1A, 7 SOG` — *Cardio Hit* |
+| **Axel** | Jimmy Snuggerud — Anytime Goalscorer (CHI @ STL) | `2.40` (`+140`) | `2G, 1A, 5 SOG` — *Cardio Hit* |
+| **Ben** | Zach Benson — 1+ Point (BUF @ VAN) | `-225` | `2G, 2A (4 PTS), 3 SOG` — *Cardio Hit* |
+| **Edward** | Pavel Buchnevich — Over 0.5 Points (CHI @ STL) | `+125` | `DNP / Scratched` — *Void Leg* |
+| **Jackson** | Jack Quinn — Over 2.5 SOG (BUF @ VAN • 6:47 PM panic pick) | `-150` | `0G, 2A, 0 SOG` — *Total Flop + Forgot to Place Slip* |
+| **Alex** | *No pick submitted* | `--` | `DNS / Forgot to Bet` |
