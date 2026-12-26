@@ -3,7 +3,7 @@
  * Run by .github/workflows/odds.yml. The key comes from the ODDSPAPI_KEY secret and is never printed or saved.
  *
  * Runs once an hour, and every 15 minutes in the hours before picks lock. The free plan allows 250 requests a
- * month, so it counts its own and stops at MAX_REQUESTS.
+ * month in all, so it counts its own and stops at MAX_REQUESTS.
  */
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
