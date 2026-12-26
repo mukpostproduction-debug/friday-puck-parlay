@@ -19,7 +19,7 @@ window.WJC = {
       showUntil: '2026-12-28T06:00:00-05:00', // then the app opens on Tuesday
       placer: 'Edward', // next after Alex, who placed Dec 18
       stake: 15,        // the whole ticket: $30 for the week, split over two days
-      lockAt: '2026-12-27T11:30:00-05:00',
+      lockAt: '2026-12-27T12:30:00-05:00',
       games: [
         { no: 5, live: 17314624, a: 'LAT', b: 'CZE', start: '2026-12-27T18:00:00Z', venue: 'Edmonton' },
         { no: 6, live: 17314625, a: 'SVK', b: 'SWE', start: '2026-12-27T20:30:00Z', venue: 'Red Deer' },
