@@ -219,7 +219,10 @@
     renderRibbon();
     if (view !== 'nhl') {
       root.top.innerHTML = noticesHtml() + daysHtml() + (view === 'tracker' ? summaryHtml() : '');
+      // Redrawing must not close a province someone is reading
+      const open = [...root.body.querySelectorAll('.wjc-area[open]')].map(x => x.dataset.area);
       root.body.innerHTML = view === 'picks' ? picksHtml() : trackerHtml();
+      root.body.querySelectorAll('.wjc-area').forEach(x => { x.open = open.includes(x.dataset.area); });
     }
     renderLiveBox();
   }
@@ -325,9 +328,10 @@
         </div>`).join('')}
       </section>
       ${W.books.length ? `<section class="b365-card wjc-pad"><h2 class="wjc-h">Betting apps by province</h2>
-        ${W.books.map(p => `<h3 class="wjc-h" style="margin-top:14px">${esc(p.area)}</h3>${p.apps.map(b => `<div class="wjc-pick"><strong>${esc(b.name)}</strong>
+        <p class="wjc-sub">Tap your province.</p>
+        ${W.books.map(p => `<details class="wjc-area" data-area="${esc(p.area)}"><summary>${esc(p.area)}</summary>${p.apps.map(b => `<div class="wjc-pick"><strong>${esc(b.name)}</strong>
           ${b.about ? `<div class="wjc-sub">${esc(b.about)}</div>` : ''}
-          <div class="wjc-sub">${esc(b.seen?.[day.date] || (b.seen ? `${day.label}'s games not checked yet` : ''))}</div></div>`).join('')}`).join('')}
+          <div class="wjc-sub">${esc(b.seen?.[day.date] || (b.seen ? `${day.label}'s games not checked yet` : ''))}</div></div>`).join('')}</details>`).join('')}
         <p class="wjc-sub" style="margin-top:8px">${esc(W.booksNote)}</p>
       </section>` : ''}`;
   }
@@ -367,7 +371,7 @@
     if (!shared.length) return '';
     return `<section class="b365-card wjc-pad wjc-shared"><h2 class="wjc-h">Picks on the same game</h2>
       ${shared.map(([g, on]) => `<p>${esc(gameName(g))}: ${on.map(l => esc(l.user_name)).join(', ')}</p>`).join('')}
-      <p class="wjc-sub">Some apps, including PROLINE, won't combine these in one parlay. ${esc(day.placer || 'Whoever places the bet')} should check the app before picks lock.</p></section>`;
+      <p class="wjc-sub">Many betting apps won't combine these in one parlay. ${esc(day.placer || 'Whoever places the bet')} should check the app before picks lock.</p></section>`;
   }
 
   function ticketHtml(legs, placed, stake) {
@@ -544,7 +548,7 @@
       const g = d.games.find(x => x.no === Number(form.elements.game.value));
       const others = g ? legsOf(d).filter(l => l.user_name !== form.elements.boy.value && gameOfLeg(d, l) === g) : [];
       form.querySelector('#wjcGameHint').textContent = others.length
-        ? `${others.map(l => l.user_name).join(', ')} already picked this game. Some apps, including PROLINE, won't combine two picks from one game.` : '';
+        ? `${others.map(l => l.user_name).join(', ')} already picked this game. Many betting apps won't combine two picks from one game.` : '';
       form.querySelector('#wjcTypeHint').textContent = form.elements.type.value === 'Player Prop'
         ? 'Only pick a player if the betting app offers it. FanDuel only had game bets for Sunday when we checked.' : '';
     };

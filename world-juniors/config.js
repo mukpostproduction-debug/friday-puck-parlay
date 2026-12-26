@@ -52,17 +52,28 @@ window.WJC = {
   // The section stays hidden while this is empty.
   books: [
     { area: 'BC (19+)', apps: [
-      { name: 'PlayNow', about: "BC's only legal online betting site. We haven't confirmed it has these games." },
+      { name: 'PlayNow', about: "playnow.com. BC's only legal online betting site. We haven't confirmed it has Sunday's games." },
       { name: 'PROLINE', about: 'No account needed. Build the slip on proline.bclc.com or the BCLC PROLINE app, then pay at a BC lottery store. It refuses two picks from the same game in one parlay.',
         seen: { '2026-12-27': 'Had all four Sunday games' } }
     ] },
+    { area: 'Alberta (18+)', apps: [
+      { name: 'Sports Interaction', about: 'Account needed. It refused two picks from the same game in one parlay.', seen: { '2026-12-27': 'Had Latvia v Czechia and Slovakia v Sweden' } },
+      { name: 'Also licensed', about: "BET99, FanDuel, bet365, BetMGM, Betway, DraftKings and theScore Bet. We haven't confirmed which have Sunday's games." }
+    ] },
+    { area: 'Saskatchewan (19+)', apps: [{ name: 'PlayNow', about: "playnow.com. We haven't confirmed it has Sunday's games." }] },
+    { area: 'Manitoba (18+)', apps: [{ name: 'PlayNow', about: "playnow.com. We haven't confirmed it has Sunday's games." }] },
     { area: 'Ontario (19+)', apps: [
       { name: 'FanDuel', seen: { '2026-12-27': 'Had all four Sunday games' } },
       { name: 'BET99', seen: { '2026-12-27': 'Had three Sunday games, not Latvia v Czechia' } },
       { name: 'Sports Interaction', seen: { '2026-12-27': 'Had Latvia v Czechia and Slovakia v Sweden' } }
+    ] },
+    { area: 'Quebec (18+)', apps: [{ name: 'Mise-o-jeu', about: 'miseojeu.espacejeux.com', seen: { '2026-12-27': 'Had all four Sunday games' } }] },
+    { area: 'NB, NS, PEI and NL (19+)', apps: [
+      { name: 'Pro-Line', about: 'alc.ca with an account, or at a lottery store. It only takes one pick per game in a parlay.',
+        seen: { '2026-12-27': "Has a World Juniors section, but Sunday's games weren't posted yet" } }
     ] }
   ],
-  booksNote: 'Other provinces are coming. Use an app for the province you are in when you bet. Checked Dec 26. Games and odds change, so check the app for your game before you pick.',
+  booksNote: 'You must be in the province to use its apps. Checked Dec 26. Games and odds change, so check the app for your game before you pick.',
 
   gamesUrl: 'https://www.iihf.com/tournaments/2027/iihf-world-junior-championship-2027/games'
 };

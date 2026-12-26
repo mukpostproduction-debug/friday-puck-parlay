@@ -49,3 +49,5 @@ html.wjc-week.wjc-show-nhl .wjc-ribbon { display: none !important; }
 .wjc-modal .nhl-input, .wjc-modal .nhl-select { font-size: 16px; } /* smaller text makes iPhones zoom in */
 #wjcMain iframe { display: block; width: 100%; max-width: 540px; height: 460px; margin: 0 auto 8px; border: 0; }
 #wjcMain [hidden] { display: none; }
+.wjc-area { border-top: 1px solid var(--border-medium); }
+.wjc-area summary { min-height: 44px; padding: 10px 0; font-weight: 800; cursor: pointer; }
