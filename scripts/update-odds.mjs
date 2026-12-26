@@ -159,28 +159,38 @@ async function main() {
     const missing = open.some(no => !Object.values(state.fixtures || {}).some(f => f.no === no));
     if (!state.markets || !Object.keys(state.markets).length) state.markets = pickMarkets(await get('markets', {}));
     if (missing && Date.now() - (state.lookedAt || 0) > 3 * 60 * MINUTE) {
-      state.fixtures = matchFixtures(await get('fixtures', { sportId: HOCKEY, from: '2026-12-27T00:00:00Z', to: '2026-12-31T00:00:00Z' }), W);
+      const all = await get('fixtures', { sportId: HOCKEY, from: '2026-12-27T00:00:00Z', to: '2026-12-31T00:00:00Z' });
+      state.fixtures = matchFixtures(all, W);
       state.lookedAt = Date.now();
+      // For checking a game that didn't match: anything in the list that looks like this tournament
+      state.similar = all.filter(f => /u-?20|junior/i.test(`${f.tournamentName} ${f.participant1Name}`)).slice(0, 20)
+        .map(f => `${f.participant1Name} v ${f.participant2Name}, ${f.startTime}, ${f.tournamentName}, ${f.categoryName}, odds ${f.hasOdds}`);
+      state.listed = all.length;
     }
     const fixtures = state.fixtures || {};
     const leagues = [...new Set(Object.values(fixtures).map(f => f.tournamentId))].slice(0, 5);
     state.report = { fixtures: Object.values(fixtures).map(f => f.no), books: {} };
     if (leagues.length) {
-      const books = booksToAsk(state, firstLook);
+      const survey = !state.surveyed; // the very first time, see what every app has
+      const books = survey ? BOOKS : booksToAsk(state, firstLook);
+      let saved = false;
       for (const [slug, label] of books) {
-        const result = {};
+        const result = {}, seen = {};
         for (const f of await get('odds-by-tournaments', { tournamentIds: leagues.join(','), bookmaker: slug })) {
           const match = fixtures[f.fixtureId];
           if (!match || !open.includes(match.no) || Date.parse(f.startTime) < Date.now()) continue;
           const odds = readGame(f.bookmakerOdds?.[slug], match, state.markets);
           if (odds) result[match.no] = odds;
+          seen[match.no] = Object.keys(f.bookmakerOdds?.[slug]?.markets || {}).slice(0, 60).join(' ');
         }
         state.report.books[slug] = Object.keys(result).map(Number);
+        if (survey) state.surveyed = { ...state.surveyed, [slug]: { markets: seen, odds: result } };
         // One app at a time, so every price on screen is from the same place
-        if (Object.keys(result).length || slug === books.at(-1)[0]) {
+        if (!saved && (Object.keys(result).length || slug === books.at(-1)[0])) {
           await writeRow('wjc-odds', { source: label, updatedAt: new Date().toISOString(), games: result });
           state.book = Object.keys(result).length ? slug : null;
-          break;
+          saved = true;
+          if (!survey) break;
         }
       }
     }
