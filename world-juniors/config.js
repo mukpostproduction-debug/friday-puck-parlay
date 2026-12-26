@@ -52,16 +52,16 @@ window.WJC = {
   // The section stays hidden while this is empty.
   books: [
     { area: 'BC (19+)', apps: [
-      { name: 'PlayNow', about: "playnow.com. BC's only legal online betting site. We haven't confirmed it has Sunday's games." },
+      { name: 'PlayNow', about: "playnow.com. BC's only legal online betting site. We haven't confirmed it has these games." },
       { name: 'PROLINE', about: 'No account needed. Build the slip on proline.bclc.com or the BCLC PROLINE app, then pay at a BC lottery store. It refuses two picks from the same game in one parlay.',
         seen: { '2026-12-27': 'Had all four Sunday games' } }
     ] },
     { area: 'Alberta (18+)', apps: [
       { name: 'Sports Interaction', about: 'Account needed. It refused two picks from the same game in one parlay.', seen: { '2026-12-27': 'Had Latvia v Czechia and Slovakia v Sweden' } },
-      { name: 'Also licensed', about: "BET99, FanDuel, bet365, BetMGM, Betway, DraftKings and theScore Bet. We haven't confirmed which have Sunday's games." }
+      { name: 'Also licensed', about: "BET99, FanDuel, bet365, BetMGM, Betway, DraftKings and theScore Bet. We haven't confirmed which have these games." }
     ] },
-    { area: 'Saskatchewan (19+)', apps: [{ name: 'PlayNow', about: "playnow.com. We haven't confirmed it has Sunday's games." }] },
-    { area: 'Manitoba (18+)', apps: [{ name: 'PlayNow', about: "playnow.com. We haven't confirmed it has Sunday's games." }] },
+    { area: 'Saskatchewan (19+)', apps: [{ name: 'PlayNow', about: "playnow.com. We haven't confirmed it has these games." }] },
+    { area: 'Manitoba (18+)', apps: [{ name: 'PlayNow', about: "playnow.com. We haven't confirmed it has these games." }] },
     { area: 'Ontario (19+)', apps: [
       { name: 'FanDuel', seen: { '2026-12-27': 'Had all four Sunday games' } },
       { name: 'BET99', seen: { '2026-12-27': 'Had three Sunday games, not Latvia v Czechia' } },
