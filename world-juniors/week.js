@@ -447,9 +447,10 @@
     const payout = slipPayout || totals.payout;
     return `
       <section class="sportsbook-ticket b365-card">
-        <div class="ticket-top"><div class="ticket-brand-row"><span class="ticket-logo">WORLD JUNIORS ${name ? name.toUpperCase() : 'TICKET'}</span>
+        <div class="ticket-top"><div class="ticket-brand-row"><span class="ticket-logo">${name ? name.toUpperCase() : 'WORLD JUNIORS TICKET'}</span>
           <span class="ticket-badge ${placed ? 'ready' : ''}">${placed ? 'BET PLACED' : name ? `${legs.length} ${legs.length === 1 ? 'PICK' : 'PICKS'}` : `${legs.length}/${SQUAD.length} PICKS`}</span></div>
           <div class="ticket-date-line">${esc(day.short)}, 2026</div></div>
+        ${changedSincePlaced(ticket) ? '<div class="wjc-alert" role="alert">A pick changed as this bet was being marked as placed. Check these against the slip. If they don\'t match, undo "bet placed" and fix the pick.</div>' : ''}
         <div class="ticket-legs-box">${name && !legs.length ? '<div class="ticket-leg-row">No picks yet</div>' : ''}${SQUAD.filter(b => !name || legs.some(l => l.user_name === b.name)).map(b => {
           const l = legOf(day, b.name);
           return `<div class="ticket-leg-row" ${l ? '' : 'style="opacity:.6"'}><span class="t-boy-name">${b.name}</span>
@@ -621,7 +622,7 @@
       const others = g ? legsOf(d).filter(l => l.user_name !== form.elements.boy.value && gameOfLeg(d, l) === g) : [];
       form.querySelector('#wjcGameHint').textContent = others.length
         ? `${others.map(l => l.user_name).join(', ')} already picked this game. ${others.length > 1
-          ? "A third pick here means the bet can't be split if the betting app refuses it. Please choose another game."
+          ? 'Two picks per game is the limit, so choose another game.'
           : "Many betting apps won't combine two picks from one game."}` : '';
       form.querySelector('#wjcTypeHint').textContent = form.elements.type.value === 'Player Prop'
         ? 'Only pick a player if the betting app offers it. FanDuel only had game bets for Sunday when we checked.' : '';
@@ -636,7 +637,8 @@
       if (!g) return 'Choose a game.';
       if (!v.text.trim()) return 'Enter the pick.';
       if (!odds) return ODDS_HELP;
-      if (isSplit(d)) await load(); // two tickets only fit if every phone's picks are counted
+      await load(); // the two-per-game limit has to count picks from every phone
+      if (loadFailed) return NOT_SAVED;
       if (allPlaced(d)) return 'The bet has been placed, so picks are locked.';
       if (gameClosed(d, g)) return 'That game is closed. Choose another one.';
       if (taken(v.boy)) return `${v.boy}'s pick is already locked.`;
@@ -644,8 +646,10 @@
         week_date: d.date, user_name: v.boy, game_title: gameName(g), pick_text: v.text.trim(),
         odds, bet_type: v.type, chirp: v.chirp.trim(), locked: true
       };
-      if (isSplit(d) && clashOf(d, [...legsOf(d).filter(l => l.user_name !== v.boy), leg]).includes(g)) {
-        return `There's no ticket left for another pick on ${gameName(g)}. Choose another game.`;
+      // At most two picks per game, so the bet can always be split if an app refuses it
+      if (clashOf(d, [...legsOf(d).filter(l => l.user_name !== v.boy), leg]).includes(g)) {
+        return ticketsOf(d).some(t => t.placed) ? `The ticket that's still open already has a pick on ${gameName(g)}. Choose another game.`
+          : `${gameName(g)} already has two picks, which is the limit. Choose another game.`;
       }
       const ok = await saveLeg(leg);
       if (!ok) return NOT_SAVED;
@@ -653,11 +657,17 @@
     });
   }
 
+  const picksOn = ticket => ticket.legs.map(l => `${l.user_name}|${pickKey(l)}|${l.odds}`).join('\n');
+  // A pick saved on another phone in the same second can still slip in after the bet is marked placed
+  function changedSincePlaced(ticket) {
+    const { picks } = ticket.placed ? readInfo(ticket.id) : {};
+    return typeof picks === 'string' && picks !== picksOn(ticket);
+  }
+
   function openPlace(id) {
     const d = day;
     const ticket = ticketsOf(d).find(t => t.id === id);
     if (!ticket || ticket.placed) return;
-    const picksOn = t => t.legs.map(l => `${l.user_name}|${pickKey(l)}|${l.odds}`).join();
     const before = picksOn(ticket);
     const count = legsOf(d).length;
     const form = openModal(`Mark ${ticket.name ? ticket.name.toLowerCase() : 'bet'} as placed`, `
@@ -683,7 +693,7 @@
       const latest = ticketsOf(d).find(t => t.id === id);
       if (latest?.placed) return 'This was already marked as placed.';
       if (!latest || picksOn(latest) !== before) return 'The picks changed while this was open. Close this and check them against your slip.';
-      const ok = await saveInfo(id, d.date, { event: 'World Juniors', names: latest.legs.map(l => l.user_name) },
+      const ok = await saveInfo(id, d.date, { event: 'World Juniors', names: latest.legs.map(l => l.user_name), picks: picksOn(latest) },
         { bettor_name: v.boy, status: 'placed', stake, total_odds: odds, potential_payout: payout });
       if (!ok) return NOT_SAVED;
       showToast('Bet marked as placed', 'check');
