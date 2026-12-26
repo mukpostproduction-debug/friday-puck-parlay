@@ -108,6 +108,15 @@ export function readGame(book, match, markets) {
   return Object.keys(out).length ? out : null;
 }
 
+/** Which apps to ask. Between hourly looks, only the one that last had odds, to save requests. */
+export function booksToAsk(state, firstLook) {
+  const known = BOOKS.filter(([slug]) => slug === state.book);
+  return firstLook ? BOOKS : known.length ? known : BOOKS.slice(0, 1);
+}
+
+/** Midnight to 8 AM in Toronto: skip, to save requests. */
+export const isNight = now => { const h = new Date(now - 5 * 60 * MINUTE).getUTCHours(); return h < 8; };
+
 /** How long to wait before the next look, or 0 to stop until the next hourly run. */
 export function nextWait(W, now) {
   const busy = W.days.some(d => now > Date.parse(d.lockAt) - 5 * 60 * MINUTE && now < Date.parse(d.lockAt) + 30 * MINUTE);
@@ -144,7 +153,7 @@ async function main() {
     return r.json();
   };
 
-  async function update() {
+  async function update(firstLook) {
     const open = games.filter(g => Date.parse(g.start) > Date.now()).map(g => g.no);
     if (!open.length) return console.log('No games left.');
     const missing = open.some(no => !Object.values(state.fixtures || {}).some(f => f.no === no));
@@ -157,7 +166,8 @@ async function main() {
     const leagues = [...new Set(Object.values(fixtures).map(f => f.tournamentId))].slice(0, 5);
     state.report = { fixtures: Object.values(fixtures).map(f => f.no), books: {} };
     if (leagues.length) {
-      for (const [slug, label] of BOOKS) {
+      const books = booksToAsk(state, firstLook);
+      for (const [slug, label] of books) {
         const result = {};
         for (const f of await get('odds-by-tournaments', { tournamentIds: leagues.join(','), bookmaker: slug })) {
           const match = fixtures[f.fixtureId];
@@ -167,8 +177,9 @@ async function main() {
         }
         state.report.books[slug] = Object.keys(result).map(Number);
         // One app at a time, so every price on screen is from the same place
-        if (Object.keys(result).length || slug === BOOKS.at(-1)[0]) {
+        if (Object.keys(result).length || slug === books.at(-1)[0]) {
           await writeRow('wjc-odds', { source: label, updatedAt: new Date().toISOString(), games: result });
+          state.book = Object.keys(result).length ? slug : null;
           break;
         }
       }
@@ -176,9 +187,10 @@ async function main() {
     console.log(JSON.stringify({ requests: state.requests, ...state.report }));
   }
 
-  for (;;) {
+  if (isNight(Date.now()) && state.ranAt && !process.env.ASK_NOW) return console.log('Night, so skipping this one.');
+  for (let firstLook = true; ; firstLook = false) {
     let failed;
-    try { await update(); state.error = null; } catch (e) { failed = e; state.error = e.message; }
+    try { await update(firstLook); state.error = null; } catch (e) { failed = e; state.error = e.message; }
     await writeRow(STATE_ID, { ...state, ranAt: new Date().toISOString() });
     if (failed) console.error(failed.message);
     const wait = nextWait(W, Date.now());
