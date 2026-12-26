@@ -124,8 +124,8 @@ export function nextWait(W, now) {
 }
 
 async function main() {
-  const key = process.env.ODDSPAPI_KEY;
-  if (!key) return console.log('No ODDSPAPI_KEY secret yet, so there is nothing to do.');
+  const key = process.env.ODDSPAPI_KEY?.trim();
+  if (!key) return console.log(`::warning::No ODDSPAPI_KEY secret found, so there is nothing to do.${process.env.IS_VARIABLE === 'true' ? ' There is a variable with that name. It must be a secret.' : ''}`);
   const W = readConfig(), db = readDatabase();
   const games = W.days.flatMap(d => d.games);
   if (!W.enabled) return console.log('World Juniors week is off.');
@@ -194,7 +194,7 @@ async function main() {
         }
       }
     }
-    console.log(JSON.stringify({ requests: state.requests, ...state.report }));
+    console.log('::notice::' + JSON.stringify({ requests: state.requests, ...state.report }));
   }
 
   if (isNight(Date.now()) && state.ranAt && !process.env.ASK_NOW) return console.log('Night, so skipping this one.');
@@ -202,7 +202,7 @@ async function main() {
     let failed;
     try { await update(firstLook); state.error = null; } catch (e) { failed = e; state.error = e.message; }
     await writeRow(STATE_ID, { ...state, ranAt: new Date().toISOString() });
-    if (failed) console.error(failed.message);
+    if (failed) console.log(`::error::${failed.message}`);
     const wait = nextWait(W, Date.now());
     if (!wait || state.requests >= MAX_REQUESTS) { if (failed) process.exitCode = 1; return; }
     await new Promise(done => setTimeout(done, wait));

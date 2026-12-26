@@ -21,3 +21,4 @@ jobs:
       - run: node scripts/update-odds.mjs
         env:
           ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
+          IS_VARIABLE: ${{ vars.ODDSPAPI_KEY != '' }}
