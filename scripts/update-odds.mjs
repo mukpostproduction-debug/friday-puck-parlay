@@ -13,8 +13,11 @@ const API = 'https://api.oddspapi.io/v4';
 const HOCKEY = 15;
 const MAX_REQUESTS = 230;
 const STATE_ID = 'odds-state-wjc2027'; // not "wjc-…", so phones don't download it
-// First one with odds for a game wins. The label is what the guys see.
-export const BOOKS = [['playnow', 'PlayNow'], ['bet99', 'BET99'], ['sportsinteraction', 'Sports Interaction']];
+// The app whose odds are shown (OddsPapi has nothing from PlayNow), and the name the guys see.
+const BOOK = 'bet99', BOOK_NAME = 'BET99';
+// Games whose odds were compared with that app's own site. Only these are shown. For the rest, people type the odds.
+// Not 5 (Latvia v Czechia): OddsPapi has a price, but BET99's site didn't list the game on Dec 26.
+export const CHECKED = [6, 7, 8];
 // Markets whose id is known. Other lines of the same kind are found by matching these.
 const KNOWN = { winner: 151, winner60: 153, spread: 15228, spread60: 1580, total: 15178, total60: 1530 };
 // false: look and take notes, but show nothing in the app. Turn on once real odds have been compared with the betting app.
@@ -117,12 +120,6 @@ export function readGame(book, match, markets) {
   return Object.keys(out).length ? out : null;
 }
 
-/** Which apps to ask. Between hourly looks, only the one that last had odds, to save requests. */
-export function booksToAsk(state, firstLook) {
-  const known = BOOKS.filter(([slug]) => slug === state.book);
-  return firstLook ? BOOKS : known.length ? known : BOOKS.slice(0, 1);
-}
-
 /** Midnight to 8 AM in Toronto: skip, to save requests. */
 export const isNight = now => { const h = new Date(now - 5 * 60 * MINUTE).getUTCHours(); return h < 8; };
 
@@ -153,6 +150,7 @@ async function main() {
     if (!r.ok) throw new Error(`Could not save ${id}: ${r.status}`);
   };
   const state = { requests: 0, ...(await readRow(STATE_ID)) };
+  for (const old of ['raw', 'surveyed', 'everyApp', 'lookAgain', 'book']) delete state[old];
   const get = async (path, params) => {
     if (state.requests >= MAX_REQUESTS) throw new Error('Request limit for the month reached.');
     state.requests++;
@@ -166,7 +164,7 @@ async function main() {
     return r.json();
   };
 
-  async function update(firstLook) {
+  async function update() {
     const open = games.filter(g => Date.parse(g.start) > Date.now()).map(g => g.no);
     if (!open.length) return console.log('No games left.');
     const missing = open.some(no => !Object.values(state.fixtures || {}).some(f => f.no === no));
@@ -182,48 +180,28 @@ async function main() {
     }
     const fixtures = state.fixtures || {};
     const leagues = [...new Set(Object.values(fixtures).map(f => f.tournamentId))].slice(0, 5);
-    state.report = { fixtures: Object.values(fixtures).map(f => f.no), books: {} };
+    state.report = { fixtures: Object.values(fixtures).map(f => f.no) };
     if (leagues.length) {
-      const survey = !state.surveyed || state.lookAgain !== 2; // the very first time, see what every app has
-      const books = survey ? BOOKS : booksToAsk(state, firstLook);
-      let saved = false;
-      state.lookAgain = 2;
-      if (!state.everyApp) {
-        state.everyApp = {};
-        for (const [id, f] of Object.entries(fixtures).filter(([, f]) => open.includes(f.no)).slice(0, 4)) {
-          const books = (await get('odds', { fixtureId: id })).bookmakerOdds || {};
-          state.everyApp[f.no] = Object.keys(books).filter(b => Object.values(books[b].markets || {}).length).join(' ');
-        }
+      const result = {};
+      for (const f of await get('odds-by-tournaments', { tournamentIds: leagues.join(','), bookmaker: BOOK })) {
+        const match = fixtures[f.fixtureId];
+        if (!match || !open.includes(match.no) || Date.parse(f.startTime) < Date.now()) continue;
+        const odds = readGame(f.bookmakerOdds?.[BOOK], match, state.markets);
+        if (odds) result[match.no] = odds;
       }
-      for (const [slug, label] of books) {
-        const result = {}, seen = {};
-        for (const f of await get('odds-by-tournaments', { tournamentIds: leagues.join(','), bookmaker: slug })) {
-          const match = fixtures[f.fixtureId];
-          if (!match || !open.includes(match.no) || Date.parse(f.startTime) < Date.now()) continue;
-          const odds = readGame(f.bookmakerOdds?.[slug], match, state.markets);
-          if (odds) result[match.no] = odds;
-          const own = f.bookmakerOdds?.[slug];
-          if (own) state.raw = { ...state.raw, [`${slug} ${match.no}`]: { on: own.bookmakerIsActive, suspended: own.suspended, updatedAt: f.updatedAt, winner: own.markets?.[151] } };
-          seen[match.no] = Object.keys(f.bookmakerOdds?.[slug]?.markets || {}).slice(0, 60).join(' ');
-        }
-        state.report.books[slug] = Object.keys(result).map(Number);
-        if (survey) state.surveyed = { ...state.surveyed, [slug]: { markets: seen, odds: result } };
-        // One app at a time, so every price on screen is from the same place
-        if (!saved && (Object.keys(result).length || slug === books.at(-1)[0])) {
-          if (SHOW_IN_APP) await writeRow('wjc-odds', { source: label, updatedAt: new Date().toISOString(), games: result });
-          state.book = Object.keys(result).length ? slug : null;
-          saved = true;
-          if (!survey) break;
-        }
-      }
+      state.odds = result; // every game, for comparing with the app's site before adding it to CHECKED
+      state.report.odds = Object.keys(result).map(Number);
+      const shown = Object.fromEntries(Object.entries(result).filter(([no]) => CHECKED.includes(Number(no))));
+      state.report.shown = Object.keys(shown).map(Number);
+      if (SHOW_IN_APP) await writeRow('wjc-odds', { source: BOOK_NAME, updatedAt: new Date().toISOString(), games: shown });
     }
     console.log('::notice::' + JSON.stringify({ requests: state.requests, ...state.report }));
   }
 
   if (isNight(Date.now()) && state.ranAt && !process.env.ASK_NOW) return console.log('Night, so skipping this one.');
-  for (let firstLook = true; ; firstLook = false) {
+  for (;;) {
     let failed;
-    try { await update(firstLook); state.error = null; } catch (e) { failed = e; state.error = e.message; }
+    try { await update(); state.error = null; } catch (e) { failed = e; state.error = e.message; }
     await writeRow(STATE_ID, { ...state, ranAt: new Date().toISOString() });
     if (failed) console.log(`::error::${failed.message}`);
     const wait = nextWait(W, Date.now());
