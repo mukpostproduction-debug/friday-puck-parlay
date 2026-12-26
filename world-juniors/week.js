@@ -306,6 +306,7 @@
         </div>
       </div></section>
       <section class="legs-list" aria-label="Picks">${SQUAD.map(cardHtml).join('')}</section>
+      ${placed ? '' : sharedGamesHtml(legs)}
       ${ticketHtml(legs, placed, stake)}
       <section class="b365-card wjc-pad"><h2 class="wjc-h">${esc(day.label)}'s games</h2>
         ${day.games.map(g => `<div class="wjc-pick wjc-row">
@@ -316,7 +317,8 @@
         </div>`).join('')}
       </section>
       ${W.books.length ? `<section class="b365-card wjc-pad"><h2 class="wjc-h">Betting apps you can use</h2>
-        ${W.books.map(b => `<div class="wjc-pick"><strong>${esc(b.name)}</strong>${b.note ? `<span class="wjc-sub">${esc(b.note)}</span>` : ''}</div>`).join('')}
+        ${W.books.map(b => `<div class="wjc-pick"><strong>${esc(b.name)}</strong><div class="wjc-sub">${esc(b.seen?.[day.date] || `${day.label}'s games not checked yet`)}</div></div>`).join('')}
+        <p class="wjc-sub" style="margin-top:8px">${esc(W.booksNote)}</p>
       </section>` : ''}`;
   }
 
@@ -347,6 +349,15 @@
         <button class="wjc-small" data-wjc="pick" data-boy="${boy.name}">Change</button>
         <button class="wjc-small" data-wjc="remove" data-boy="${boy.name}">Remove</button></div>`}
     </div>`;
+  }
+
+  // Betting apps don't always let two picks from one game go in the same parlay
+  function sharedGamesHtml(legs) {
+    const shared = day.games.map(g => [g, legs.filter(l => gameOfLeg(day, l) === g)]).filter(([, on]) => on.length > 1);
+    if (!shared.length) return '';
+    return `<section class="b365-card wjc-pad wjc-shared"><h2 class="wjc-h">Picks on the same game</h2>
+      ${shared.map(([g, on]) => `<p>${esc(gameName(g))}: ${on.map(l => esc(l.user_name)).join(', ')}</p>`).join('')}
+      <p class="wjc-sub">Some apps won't combine these in one parlay. ${esc(day.placer || 'Whoever places the bet')} should check the app before picks lock.</p></section>`;
   }
 
   function ticketHtml(legs, placed, stake) {
@@ -503,9 +514,11 @@
     const form = openModal(old ? `Change ${boy}'s pick` : 'Add a pick', `
       ${namePicker(boy, taken)}
       <div class="form-group"><label class="form-label" for="wjcGame">GAME</label><select id="wjcGame" name="game" class="nhl-select">
-        <option value="">Choose a game</option>${d.games.map(g => `<option value="${g.no}" ${g === chosen ? 'selected' : ''} ${gameClosed(d, g) ? 'disabled' : ''}>${esc(gameName(g))}, ${gameClosed(d, g) ? 'closed' : clockTime(g.start)}</option>`).join('')}</select></div>
+        <option value="">Choose a game</option>${d.games.map(g => `<option value="${g.no}" ${g === chosen ? 'selected' : ''} ${gameClosed(d, g) ? 'disabled' : ''}>${esc(gameName(g))}, ${gameClosed(d, g) ? 'closed' : clockTime(g.start)}</option>`).join('')}</select>
+        <p class="wjc-sub" id="wjcGameHint" role="status"></p></div>
       <div class="form-group"><label class="form-label" for="wjcType">BET TYPE</label><select id="wjcType" name="type" class="nhl-select">
-        ${BET_TYPES.map(t => `<option ${t === type ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+        ${BET_TYPES.map(t => `<option ${t === type ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        <p class="wjc-sub" id="wjcTypeHint" role="status"></p></div>
       <div class="form-group"><label class="form-label" for="wjcText">PICK</label>
         <input id="wjcText" name="text" class="nhl-input" maxlength="120" autocomplete="off" placeholder="e.g. Czechia to win, or a player 3+ shots" value="${esc(old?.pick_text)}"></div>
       <div class="form-group"><label class="form-label" for="wjcOdds">ODDS</label>
@@ -514,6 +527,16 @@
         <input id="wjcChirp" name="chirp" class="nhl-input" maxlength="120" autocomplete="off" value="${esc(old?.chirp)}"></div>`);
     form.dataset.kind = 'pick';
     form.dataset.editing = old ? 'yes' : '';
+    const hints = () => {
+      const g = d.games.find(x => x.no === Number(form.elements.game.value));
+      const others = g ? legsOf(d).filter(l => l.user_name !== form.elements.boy.value && gameOfLeg(d, l) === g) : [];
+      form.querySelector('#wjcGameHint').textContent = others.length
+        ? `${others.map(l => l.user_name).join(', ')} already picked this game. Some apps won't combine two picks from one game.` : '';
+      form.querySelector('#wjcTypeHint').textContent = form.elements.type.value === 'Player Prop'
+        ? 'Only pick a player if the betting app offers it. FanDuel only had game bets for Sunday when we checked.' : '';
+    };
+    form.addEventListener('change', hints);
+    hints();
 
     onSubmit(form, async v => {
       const g = d.games.find(x => x.no === Number(v.game));

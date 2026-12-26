@@ -48,8 +48,14 @@ window.WJC = {
     NOR: 'Norway', GER: 'Germany', FIN: 'Finland', USA: 'USA', CAN: 'Canada'
   },
 
-  // Betting apps the guys can use: { name: 'Example', note: 'optional' }. The section stays hidden while empty.
-  books: [],
+  // Betting apps the guys can use. `seen` says what each app offered for a day when it was checked.
+  // The section stays hidden while this is empty.
+  books: [
+    { name: 'FanDuel', seen: { '2026-12-27': 'Had all four Sunday games' } },
+    { name: 'BET99', seen: { '2026-12-27': 'Had three Sunday games, not Latvia v Czechia' } },
+    { name: 'Sports Interaction', seen: { '2026-12-27': 'Had Latvia v Czechia and Slovakia v Sweden' } }
+  ],
+  booksNote: 'For Ontario, 19+. Checked Dec 26. Games and odds change, so check the app for your game before you pick.',
 
   gamesUrl: 'https://www.iihf.com/tournaments/2027/iihf-world-junior-championship-2027/games'
 };
