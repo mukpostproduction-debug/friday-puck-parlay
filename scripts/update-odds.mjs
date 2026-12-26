@@ -151,6 +151,10 @@ async function main() {
     state.requests++;
     await new Promise(done => setTimeout(done, 1000)); // the API wants half a second between calls
     const r = await fetch(`${API}/${path}?${new URLSearchParams({ ...params, apiKey: key })}`, { signal: AbortSignal.timeout(30000) });
+    if (r.status === 404 && path.startsWith('odds')) { // how it says this app has no odds for these games
+      state.last404 = String((await r.json().catch(() => ({})))?.error?.code || 'none').slice(0, 60);
+      return [];
+    }
     if (!r.ok) throw new Error(`OddsPapi ${path} answered ${r.status}`); // never print the address: it holds the key
     return r.json();
   };
@@ -176,6 +180,13 @@ async function main() {
       const survey = !state.surveyed; // the very first time, see what every app has
       const books = survey ? BOOKS : booksToAsk(state, firstLook);
       let saved = false;
+      if (survey) {
+        state.everyApp = {};
+        for (const [id, f] of Object.entries(fixtures).filter(([, f]) => open.includes(f.no)).slice(0, 4)) {
+          const books = (await get('odds', { fixtureId: id })).bookmakerOdds || {};
+          state.everyApp[f.no] = Object.keys(books).filter(b => Object.values(books[b].markets || {}).length).join(' ');
+        }
+      }
       for (const [slug, label] of books) {
         const result = {}, seen = {};
         for (const f of await get('odds-by-tournaments', { tournamentIds: leagues.join(','), bookmaker: slug })) {
