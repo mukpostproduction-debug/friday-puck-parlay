@@ -12,6 +12,7 @@ permissions:
   contents: read
 concurrency:
   group: odds
+  cancel-in-progress: true # so saving 'no' below takes effect at once, even while a run is looping
 jobs:
   odds:
     runs-on: ubuntu-latest
