@@ -638,10 +638,13 @@
     const text = String(raw || '').replace(/[\s−–—]/g, c => (/\s/.test(c) ? '' : '-'));
     if (!/^[+-]?\d+(\.\d+)?$/.test(text)) return null;
     const n = Math.abs(parseFloat(text));
-    if (/^[+-]/.test(text) || n >= 50) return n >= 100 ? (/^[+-]/.test(text) ? text : `+${text}`) : null;
-    return n > 1 ? text : null;
+    if (/^[+-]/.test(text)) return n >= 100 ? text : null;
+    if (n < 50) return n > 1 ? text : null;
+    // The app reads a plain number from 50 up as +odds, so turn big decimals like 143.31 into +14231.
+    // A whole number like 150 could mean either, so it needs a + or a decimal point.
+    return text.includes('.') ? `+${Math.round((n - 1) * 100)}` : null;
   }
-  const ODDS_HELP = 'Enter odds like -130, +125 or 2.40.';
+  const ODDS_HELP = 'Enter odds like -130, +125 or 2.40. Big ones need a + or a decimal point, like +15000 or 151.00.';
 
   function openPick(boy, gameNo) {
     const d = day;
@@ -678,25 +681,31 @@
     };
     const { text: textBox, odds: oddsBox } = form.elements;
     // The tapped pick, so it can be cleared when the game or bet type changes
-    let filled = old && chosen && optionsFor(chosen, type).some(o => o.text === old.pick_text) ? { text: old.pick_text } : null;
+    let filled = old && chosen && optionsFor(chosen, type).some(o => o.text === old.pick_text) ? { text: old.pick_text, odds: old.odds } : null;
+    const markChosen = () => form.querySelectorAll('.wjc-options button').forEach(b => b.classList.toggle('on', b.dataset.text === textBox.value));
     const showOptions = () => {
       const g = d.games.find(x => x.no === Number(form.elements.game.value));
       const type = form.elements.type.value;
       const list = g ? optionsFor(g, type) : [], data = oddsNow();
-      form.querySelector('.wjc-options').innerHTML = list.map(o => `<button type="button" class="wjc-small ${o.text === textBox.value ? 'on' : ''}"
+      form.querySelector('.wjc-options').innerHTML = list.map(o => `<button type="button" class="wjc-small"
         data-wjc="option" data-text="${esc(o.text)}" data-odds="${esc(o.odds)}"><span>${esc(o.text)}</span><b>${o.odds ? esc(formatOddsAmericanDisplay(o.odds)) : ''}</b></button>`).join('');
       form.querySelector('#wjcOddsHint').innerHTML = !g || !MARKETS[type] ? ''
         : list.some(o => o.odds) ? `Odds from ${oddsFrom(data)}. Your betting app may differ.`
           : 'No live odds for this right now. Type the odds from your betting app.';
+      markChosen();
     };
     form.addEventListener('option', e => {
-      filled = e.detail;
-      textBox.value = filled.text;
-      oddsBox.value = filled.odds;
-      showOptions();
+      const { text, odds } = e.detail;
+      // Without live odds, keep what was typed, but not odds left over from an earlier tap
+      if (odds || (filled?.odds && oddsBox.value === filled.odds)) oddsBox.value = odds;
+      textBox.value = text;
+      filled = { text, odds };
+      markChosen();
     });
     form.addEventListener('change', e => {
-      if (['game', 'type'].includes(e.target.name) && filled && textBox.value === filled.text) {
+      // Leaving a text box also lands here. Redrawing the buttons then would swallow the tap that caused it.
+      if (!['game', 'type'].includes(e.target.name)) return markChosen();
+      if (filled && textBox.value === filled.text) {
         textBox.value = '';
         oddsBox.value = '';
         filled = null;
