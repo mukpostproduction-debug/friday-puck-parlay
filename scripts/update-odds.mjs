@@ -129,20 +129,28 @@ export function nextWait(W, now) {
   return (busy ? 15 : 60) * MINUTE;
 }
 
+/** Tries once a minute for ten minutes. */
+async function keepTrying(what) {
+  for (let tries = 1; ; tries++) {
+    try { return await what(); } catch (e) {
+      if (tries === 10) throw e;
+      console.log(`::warning::${e.message}. Trying again in a minute.`);
+      await new Promise(done => setTimeout(done, MINUTE));
+    }
+  }
+}
+
 /** Starts the run that carries on after this one. The schedule in odds.yml is the backup. */
 async function startNext() {
   const { GITHUB_TOKEN: token, GITHUB_REPOSITORY: repo } = process.env;
   if (!token || !repo) return;
-  for (let tries = 0; tries < 3; tries++) {
-    try {
-      const r = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/odds.yml/dispatches`, {
-        method: 'POST', headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json' }, body: JSON.stringify({ ref: 'main' })
-      });
-      if (r.ok) return console.log('::notice::Started the next run.');
-      console.log(`::error::Could not start the next run: ${r.status}`);
-    } catch { console.log('::error::Could not start the next run: no answer'); }
-    await new Promise(done => setTimeout(done, 20000));
-  }
+  await keepTrying(async () => {
+    const r = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/odds.yml/dispatches`, {
+      method: 'POST', headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json' }, body: JSON.stringify({ ref: 'main' })
+    });
+    if (!r.ok) throw new Error(`Could not start the next run: ${r.status}`);
+  });
+  console.log('::notice::Started the next run.');
 }
 
 async function main() {
@@ -165,7 +173,8 @@ async function main() {
     });
     if (!r.ok) throw new Error(`Could not save ${id}: ${r.status}`);
   };
-  const state = { requests: 0, ...(await readRow(STATE_ID)) };
+  // Without the saved row the request count would start again at 0, so wait for it instead of carrying on
+  const state = { requests: 0, ...(await keepTrying(() => readRow(STATE_ID))) };
   for (const old of ['raw', 'surveyed', 'everyApp', 'lookAgain', 'book']) delete state[old];
   const get = async (path, params) => {
     if (state.requests >= MAX_REQUESTS) throw new Error('Request limit for the month reached.');
@@ -224,7 +233,7 @@ async function main() {
   const save = () => writeRow(STATE_ID, { ...state, beat: new Date().toISOString() });
   if (process.env.STARTED_BY === 'schedule' && Date.now() - (Date.parse(state.beat) || 0) < 5 * MINUTE) return console.log('Another run is already looking.');
   state.runner = me;
-  await save();
+  await keepTrying(save);
   const leaveAt = Date.now() + Number(process.env.STAY_MINUTES || 0) * MINUTE;
   let lookNow = !['schedule', 'workflow_dispatch'].includes(process.env.STARTED_BY);
   for (;;) {
