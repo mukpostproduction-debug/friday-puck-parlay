@@ -22,4 +22,4 @@ jobs:
         env:
           ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
           IS_VARIABLE: ${{ vars.ODDSPAPI_KEY != '' }}
-          SHOW_IN_APP: 'no' # 'yes' puts the odds in the app
+          SHOW_IN_APP: 'yes' # 'no' takes the odds out of the app within a minute or two of saving this on main
