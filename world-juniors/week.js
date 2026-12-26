@@ -696,8 +696,9 @@
     };
     form.addEventListener('option', e => {
       const { text, odds } = e.detail;
-      // Without live odds, keep what was typed, but not odds left over from an earlier tap
-      if (odds || (filled?.odds && oddsBox.value === filled.odds)) oddsBox.value = odds;
+      // Without live odds, keep odds typed before the tap, but not ones that were for an earlier tapped pick
+      const forOldPick = filled && ((textBox.value === filled.text && text !== filled.text) || (filled.odds && oddsBox.value === filled.odds));
+      if (odds || forOldPick) oddsBox.value = odds;
       textBox.value = text;
       filled = { text, odds };
       markChosen();
