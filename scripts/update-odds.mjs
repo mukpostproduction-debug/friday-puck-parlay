@@ -2,7 +2,7 @@
  * Gets World Juniors odds from OddsPapi and saves them in the shared row "wjc-odds", which the app shows.
  * Run by .github/workflows/odds.yml. The key comes from the ODDSPAPI_KEY secret and is never printed or saved.
  *
- * Runs once an hour, and every 15 minutes in the hours before picks lock. The free plan allows 250 requests a
+ * Looks once an hour, and every 15 minutes in the hours before picks lock. The free plan allows 250 requests a
  * month in all, so it counts its own and stops at MAX_REQUESTS.
  */
 import { readFileSync } from 'node:fs';
@@ -123,10 +123,10 @@ export function readGame(book, match, markets) {
 /** Midnight to 8 AM in Toronto: skip, to save requests. */
 export const isNight = now => { const h = new Date(now - 5 * 60 * MINUTE).getUTCHours(); return h < 8; };
 
-/** How long to wait before the next look, or 0 to stop until the next hourly run. */
+/** How long to wait between looks: 15 minutes in the hours before picks lock, otherwise an hour. */
 export function nextWait(W, now) {
   const busy = W.days.some(d => now > Date.parse(d.lockAt) - 5 * 60 * MINUTE && now < Date.parse(d.lockAt) + 30 * MINUTE);
-  return busy ? 15 * MINUTE : 0;
+  return (busy ? 15 : 60) * MINUTE;
 }
 
 async function main() {
@@ -149,8 +149,6 @@ async function main() {
     });
     if (!r.ok) throw new Error(`Could not save ${id}: ${r.status}`);
   };
-  // Turning it off also takes away what is already on people's phones
-  if (!SHOW_IN_APP && Object.keys((await readRow('wjc-odds')).games || {}).length) await writeRow('wjc-odds', { source: BOOK_NAME, updatedAt: new Date().toISOString(), games: {} });
   const state = { requests: 0, ...(await readRow(STATE_ID)) };
   for (const old of ['raw', 'surveyed', 'everyApp', 'lookAgain', 'book']) delete state[old];
   const get = async (path, params) => {
@@ -166,7 +164,7 @@ async function main() {
     return r.json();
   };
 
-  async function update() {
+  async function update(stillMine) {
     const open = games.filter(g => Date.parse(g.start) > Date.now()).map(g => g.no);
     if (!open.length) return console.log('No games left.');
     const missing = open.some(no => !Object.values(state.fixtures || {}).some(f => f.no === no));
@@ -197,20 +195,39 @@ async function main() {
       const compared = game => Object.fromEntries(Object.entries(game).filter(([kind, bet]) => kind !== 'winner60' && !bet.note));
       const shown = Object.fromEntries(Object.entries(result).filter(([no]) => CHECKED.includes(Number(no))).map(([no, game]) => [no, compared(game)]));
       state.report.shown = Object.keys(shown).map(Number);
-      if (SHOW_IN_APP) await writeRow('wjc-odds', { source: BOOK_NAME, updatedAt: new Date().toISOString(), games: shown });
+      if (SHOW_IN_APP && await stillMine()) await writeRow('wjc-odds', { source: BOOK_NAME, updatedAt: new Date().toISOString(), games: shown });
     }
     console.log('::notice::' + JSON.stringify({ requests: state.requests, ...state.report }));
   }
 
-  if (isNight(Date.now()) && state.ranAt && !process.env.ASK_NOW) return console.log('Night, so skipping this one.');
+  // GitHub can start scheduled runs late or not at all, so a run stays and keeps looking for as long as it may.
+  // Only one run looks at a time: a scheduled one leaves if another is already at it, and any other takes over.
+  const me = process.env.GITHUB_RUN_ID || String(Date.now());
+  const stillMine = async () => (await readRow(STATE_ID)).runner === me;
+  const save = () => writeRow(STATE_ID, { ...state, beat: new Date().toISOString() });
+  if (process.env.STARTED_BY === 'schedule' && Date.now() - (Date.parse(state.beat) || 0) < 5 * MINUTE) return console.log('Another run is already looking.');
+  state.runner = me;
+  await save();
+  const leaveAt = Date.now() + Number(process.env.STAY_MINUTES || 0) * MINUTE;
+  let lookNow = process.env.STARTED_BY !== 'schedule';
   for (;;) {
     let failed;
-    try { await update(); state.error = null; } catch (e) { failed = e; state.error = e.message; }
-    await writeRow(STATE_ID, { ...state, ranAt: new Date().toISOString() });
+    try {
+      if (!(await stillMine())) return console.log('A newer run took over.');
+      // Turning it off also takes away what is already on people's phones
+      if (!SHOW_IN_APP && Object.keys((await readRow('wjc-odds')).games || {}).length) await writeRow('wjc-odds', { source: BOOK_NAME, updatedAt: new Date().toISOString(), games: {} });
+      const due = lookNow || Date.now() >= (Date.parse(state.ranAt) || 0) + nextWait(W, Date.now());
+      if (due && (!isNight(Date.now()) || process.env.ASK_NOW)) {
+        lookNow = false;
+        try { await update(stillMine); state.error = null; } catch (e) { failed = e; state.error = e.message; }
+        state.ranAt = new Date().toISOString();
+      }
+      if (await stillMine()) await save();
+    } catch (e) { failed = e; } // the database didn't answer: try again in a minute
     if (failed) console.log(`::error::${failed.message}`);
-    const wait = nextWait(W, Date.now());
-    if (!wait || state.requests >= MAX_REQUESTS) { if (failed) process.exitCode = 1; return; }
-    await new Promise(done => setTimeout(done, wait));
+    const over = games.every(g => Date.parse(g.start) < Date.now());
+    if (over || state.requests >= MAX_REQUESTS || Date.now() + MINUTE > leaveAt) { if (failed) process.exitCode = 1; return; }
+    await new Promise(done => setTimeout(done, MINUTE));
   }
 }
 
