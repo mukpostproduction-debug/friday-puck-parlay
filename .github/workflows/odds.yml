@@ -22,3 +22,4 @@ jobs:
         env:
           ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
           IS_VARIABLE: ${{ vars.ODDSPAPI_KEY != '' }}
+          SHOW_IN_APP: 'no' # 'yes' puts the odds in the app
