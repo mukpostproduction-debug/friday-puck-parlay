@@ -294,7 +294,7 @@
           : (dayClosed(day) ? 'Picks are closed' : 'Games are under way')}</p>
         <dl class="wjc-facts">
           <div><dt>${placed ? 'Placed by' : 'Placing the bet'}</dt><dd>${esc(placed ? placed.bettor_name : day.placer || TBC)}</dd></div>
-          <div><dt>${placed ? 'Amount bet' : 'Ticket amount'}</dt><dd>${stake ? `$${stake.toFixed(2)}` : TBC}</dd></div>
+          <div><dt>${placed ? 'Amount bet' : 'Ticket amount'}</dt><dd>${stake ? `$${stake.toFixed(2)}${placed ? '' : ` ($${(stake / SQUAD.length).toFixed(2)} each)`}` : TBC}</dd></div>
           <div><dt>Picks lock</dt><dd>${deadline}</dd></div>
         </dl>
         ${day.lockAt ? '' : '<p class="wjc-sub" style="margin-top:8px">Until a lock time is set, each game closes when it starts.</p>'}
@@ -314,7 +314,10 @@
           ${gameClosed(day, g) || placed ? '<span class="wjc-status">Closed</span>'
             : `<button class="wjc-small" data-wjc="pick" data-game="${g.no}">Pick this game</button>`}
         </div>`).join('')}
-      </section>`;
+      </section>
+      ${W.books.length ? `<section class="b365-card wjc-pad"><h2 class="wjc-h">Betting apps you can use</h2>
+        ${W.books.map(b => `<div class="wjc-pick"><strong>${esc(b.name)}</strong>${b.note ? `<span class="wjc-sub">${esc(b.note)}</span>` : ''}</div>`).join('')}
+      </section>` : ''}`;
   }
 
   const teamLines = (g, s) => [[g.a, s?.a], [g.b, s?.b]].map(([c, score]) =>
@@ -364,7 +367,7 @@
         <div class="ticket-math-section">
           <div class="math-row"><span class="math-label">${slipOdds ? 'ODDS ON THE SLIP' : 'ODDS MULTIPLIED TOGETHER'}</span>
             <span class="odds-american">${legs.length || slipOdds ? esc(slipOdds || totals.american) : '--'}</span></div>
-          <div class="payout-box"><div class="payout-label">${slipPayout ? 'PAYS IF ALL HIT' : (stake ? 'ESTIMATED RETURN' : 'ESTIMATED RETURN PER $5 BET')}</div>
+          <div class="payout-box"><div class="payout-label">${slipPayout ? 'PAYS IF ALL HIT' : (stake ? `ESTIMATED RETURN ON $${stake}` : 'ESTIMATED RETURN PER $5 BET')}</div>
             <div class="payout-number">${legs.length || slipPayout ? `$${payout.toFixed(2)}` : '--'}</div>
             ${slipPayout ? '' : '<div class="payout-profit-line">Your sportsbook may pay less when picks share a game.</div>'}</div>
         </div>
@@ -668,7 +671,8 @@
   };
 
   // ---------------------------------------------------------------- start
-  document.addEventListener('DOMContentLoaded', () => {
+  // On window, like app.js: its handler connects the database and must run before this one
+  window.addEventListener('DOMContentLoaded', () => {
     buildShell();
     readCache();
     document.addEventListener('click', e => {
