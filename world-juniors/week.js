@@ -25,7 +25,14 @@
   const now = () => W.now();
   const allGames = W.days.flatMap(d => d.games);
   const gameName = g => `${W.teams[g.a]} vs ${W.teams[g.b]}`;
-  const clockTime = t => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Toronto' }) + ' ET';
+  // Fixed offsets, right for this week only. BC and Alberta stopped changing their clocks in 2026,
+  // and phones with older time zone data would be an hour off.
+  const timeAt = (t, hours) => new Date(new Date(t).getTime() + hours * 3600000)
+    .toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+  const torontoTime = t => `${timeAt(t, -5)} ET`;
+  const bcTime = t => `${timeAt(t, -7)} BC`;
+  const clockTime = t => `${torontoTime(t)} / ${bcTime(t)}`;
+  const lockTimes = t => `${timeAt(t, -5)} in Toronto, ${timeAt(t, -6)} in Alberta, ${timeAt(t, -7)} in BC`;
   const flag = code => `<img class="team-logo-small" src="themes/world-juniors/flags/${code}.svg" alt="">`;
 
   // rows: { legs: { 'date|name': row }, info: { id: row } }
@@ -253,7 +260,7 @@
           </div>${s.status === 'pre' ? '' : `<span class="ticker-score">${esc(score)}</span>`}</div>`;
         return `<div class="ticker-game-chip" data-wjc="tab" data-id="tracker">
           <div class="ticker-teams">${line(g.a, s.a)}${line(g.b, s.b)}</div>
-          <div class="ticker-status"><div class="ticker-time ${s.status === 'live' ? 'live' : ''}">${statusText(g, s)}</div></div>
+          <div class="ticker-status"><div class="ticker-time ${s.status === 'live' ? 'live' : ''}">${statusText(g, s).replace(' / ', '<br>')}</div></div>
         </div>`;
       }).join('')}</div>`;
     root.ribbon.querySelector('.ribbon-scroll').scrollLeft = scroll;
@@ -283,7 +290,7 @@
     const first = Math.min(...day.games.map(g => Date.parse(g.start)));
     const TBC = 'To be confirmed';
     const stake = placed ? Number(placed.stake) : day.stake;
-    const deadline = day.lockAt ? clockTime(day.lockAt) : TBC;
+    const deadline = day.lockAt ? `${torontoTime(day.lockAt)}<br>${bcTime(day.lockAt)}` : TBC;
     const cutoff = day.lockAt ? Date.parse(day.lockAt) : first;
 
     return `
@@ -297,7 +304,8 @@
           <div><dt>${placed ? 'Amount bet' : 'Ticket amount'}</dt><dd>${stake ? `$${stake.toFixed(2)}${placed ? '' : ` ($${(stake / SQUAD.length).toFixed(2)} each)`}` : TBC}</dd></div>
           <div><dt>Picks lock</dt><dd>${deadline}</dd></div>
         </dl>
-        ${day.lockAt ? '' : '<p class="wjc-sub" style="margin-top:8px">Until a lock time is set, each game closes when it starts.</p>'}
+        ${day.lockAt ? `<p class="wjc-sub" style="margin-top:8px">Picks lock at the same moment for everyone: ${lockTimes(day.lockAt)}.</p>`
+          : '<p class="wjc-sub" style="margin-top:8px">Until a lock time is set, each game closes when it starts.</p>'}
         <div class="progress-labels" style="margin-top:12px"><span class="progress-title">PICKS IN</span><span class="progress-fraction">${legs.length} / ${SQUAD.length}</span></div>
         <div class="progress-track"><div class="progress-bar" style="width:${legs.length / SQUAD.length * 100}%"></div></div>
         <div class="wjc-btns" style="margin-top:12px">
@@ -311,12 +319,12 @@
       <section class="b365-card wjc-pad"><h2 class="wjc-h">${esc(day.label)}'s games</h2>
         ${day.games.map(g => `<div class="wjc-pick wjc-row">
           <div class="wjc-teams">${teamLines(g)}</div>
-          <div class="wjc-sub">${clockTime(g.start)}<br>${esc(g.venue)}</div>
+          <div class="wjc-sub">${torontoTime(g.start)}<br>${bcTime(g.start)}<br>${esc(g.venue)}</div>
           ${gameClosed(day, g) || placed ? '<span class="wjc-status">Closed</span>'
             : `<button class="wjc-small" data-wjc="pick" data-game="${g.no}">Pick this game</button>`}
         </div>`).join('')}
       </section>
-      ${W.books.length ? `<section class="b365-card wjc-pad"><h2 class="wjc-h">Betting apps you can use</h2>
+      ${W.books.length ? `<section class="b365-card wjc-pad"><h2 class="wjc-h">Betting apps${esc(W.booksArea)}</h2>
         ${W.books.map(b => `<div class="wjc-pick"><strong>${esc(b.name)}</strong><div class="wjc-sub">${esc(b.seen?.[day.date] || `${day.label}'s games not checked yet`)}</div></div>`).join('')}
         <p class="wjc-sub" style="margin-top:8px">${esc(W.booksNote)}</p>
       </section>` : ''}`;
@@ -490,9 +498,12 @@
       button.textContent = label;
     });
   }
-  // Asks before anything that takes something away
+  // Asks before anything that takes something away. The job returns true, false, or its own error message.
   function ask(title, text, yes, job) {
-    onSubmit(openModal(title, `<p>${esc(text)}</p>`, yes), async () => ((await job()) ? '' : NOT_SAVED));
+    onSubmit(openModal(title, `<p>${esc(text)}</p>`, yes), async () => {
+      const done = await job();
+      return typeof done === 'string' ? done : done ? '' : NOT_SAVED;
+    });
   }
   const NOT_SAVED = "That didn't save. Check your connection and try again.";
 
@@ -601,7 +612,7 @@
   }
   function copyReminder() {
     const missing = SQUAD.filter(b => !legOf(day, b.name)).map(b => b.name);
-    const when = day.lockAt ? `Picks lock at ${clockTime(day.lockAt)}.` : `First game is ${clockTime(day.games[0].start)}.`;
+    const when = day.lockAt ? `Picks lock at ${lockTimes(day.lockAt)}.` : `First game is ${clockTime(day.games[0].start)}.`;
     copyText(missing.length
       ? `World Juniors, ${day.short}: still need picks from ${missing.join(', ')}. ${when} ${APP_LINK}`
       : `World Juniors, ${day.short}: all ${SQUAD.length} picks are in. ${APP_LINK}`, 'Reminder copied');
@@ -646,14 +657,16 @@
       const name = el.dataset.boy, d = day;
       const leg = legOf(d, name);
       if (!leg || legClosed(d, leg)) return;
-      ask('Remove pick', `Remove ${name}'s pick: ${leg.pick_text}?`, 'Remove', () => removeLeg(d.date, name));
+      ask('Remove pick', `Remove ${name}'s pick: ${leg.pick_text}?`, 'Remove', () =>
+        // Picks may have locked while this was open
+        legClosed(d, legOf(d, name) || leg) ? `${name}'s pick is locked now, so it can't be removed.` : removeLeg(d.date, name));
     },
     place: () => openPlace(),
     unplace: () => {
       const d = day, row = placedRow(d);
       if (!row) return;
       const { bettor_name, stake, total_odds, potential_payout } = row;
-      ask('Undo "bet placed"', "This doesn't cancel the bet at your sportsbook. Picks open again for games that haven't started.", 'Undo', () =>
+      ask('Undo "bet placed"', "This doesn't cancel the bet at your sportsbook. Picks open again until they lock.", 'Undo', () =>
         saveInfo(`wjc-${d.date}`, d.date, { event: 'World Juniors' }, { bettor_name, stake, total_odds, potential_payout, status: 'building' }));
     },
     copy: copySlip,

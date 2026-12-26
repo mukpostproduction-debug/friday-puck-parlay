@@ -55,7 +55,8 @@ window.WJC = {
     { name: 'BET99', seen: { '2026-12-27': 'Had three Sunday games, not Latvia v Czechia' } },
     { name: 'Sports Interaction', seen: { '2026-12-27': 'Had Latvia v Czechia and Slovakia v Sweden' } }
   ],
-  booksNote: 'For Ontario, 19+. Checked Dec 26. Games and odds change, so check the app for your game before you pick.',
+  booksArea: ' (Ontario only)',
+  booksNote: 'Other provinces are coming. Must be 19+ in Ontario. Checked Dec 26. Games and odds change, so check the app for your game before you pick.',
 
   gamesUrl: 'https://www.iihf.com/tournaments/2027/iihf-world-junior-championship-2027/games'
 };
