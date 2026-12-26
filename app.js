@@ -17,6 +17,7 @@
 // Week 7: Special Saturday NHL Edition (Sat Nov 21, 2026 — Ben placed $30 FanDuel split: $20 @ +2105 + $5 50% Boost @ +3158 + $5 top-up = $700.00!)
 // Week 8: Black Friday NHL Edition (Fri Nov 27, 2026 — Axel placed $30 Bet365 6-Legger @ +2687 -> $836.07! 1/6 hit: Ben's 12:56 PM Kobe buzzer-beater Connor Brown cashed 4 SOG / 1G.)
 // Week 9: Special Saturday Night Mulligan (Sat Dec 5, 2026 — Jackson redeemed Friday's chud & placed $30 theScore BET 6-Leg SGP+ @ +2601 -> $810.27!)
+// Week 11: Friday, Dec 18, 2026 (Alex placed $30 FanDuel 6-Leg SGP+ @ +3334 -> $1,000.23!)
 // 6-week cycle: Ben -> Axel -> Jackson -> Will -> Alex -> Edward (repeats)
 const SQUAD = [
   { id: 'ben', name: 'Ben', initials: 'BE', color: '#ec4899', defaultRole: 'Week 1 & 7 Bettor' },
@@ -1409,6 +1410,165 @@ const DEFAULT_NOV13_SLATE = [
   }
 ];
 
+const DEFAULT_DEC18_SLATE = [
+  {
+    gameId: "ANA_MIN",
+    title: "SAME GAME PARLAY",
+    odds: "SGP",
+    awayTeam: "ANA",
+    awayName: "ANA Ducks",
+    homeTeam: "MIN",
+    homeName: "MIN Wild",
+    awayScore: 0,
+    homeScore: 0,
+    awaySog: 0,
+    homeSog: 0,
+    gameStatus: "pre",
+    statusDetail: "8:10 PM ET",
+    startTime: "Fri Dec 18 • 8:10 PM ET",
+    gameStateText: "8:10 PM ET",
+    legs: [
+      {
+        id: "qhughes_sog_dec18",
+        boyName: "Ben",
+        playerName: "Quinn Hughes",
+        team: "MIN",
+        odds: "+116",
+        marketLabel: "3+ Shots on Goal (+116)",
+        statType: "shots",
+        target: 3,
+        apiStat: 0,
+        manualDelta: 0,
+        subDetail: "0G, 0A • 0 SOG"
+      },
+      {
+        id: "coleman_pts_dec18",
+        boyName: "Will",
+        playerName: "Blake Coleman",
+        team: "MIN",
+        odds: "-155",
+        marketLabel: "1+ Points (-155)",
+        statType: "points",
+        target: 1,
+        apiStat: 0,
+        manualDelta: 0,
+        subDetail: "0G, 0A • 0 SOG"
+      }
+    ]
+  },
+  {
+    gameId: "DET_PHI",
+    title: "PLAYER PROP",
+    odds: "-105",
+    awayTeam: "DET",
+    awayName: "DET Red Wings",
+    homeTeam: "PHI",
+    homeName: "PHI Flyers",
+    awayScore: 0,
+    homeScore: 0,
+    awaySog: 0,
+    homeSog: 0,
+    gameStatus: "pre",
+    statusDetail: "7:09 PM ET",
+    startTime: "Fri Dec 18 • 7:09 PM ET",
+    gameStateText: "7:09 PM ET",
+    legs: [
+      {
+        id: "seider_pts_dec18",
+        boyName: "Axel",
+        playerName: "Moritz Seider",
+        team: "DET",
+        odds: "-105",
+        marketLabel: "1+ Points (-105)",
+        statType: "points",
+        target: 1,
+        apiStat: 0,
+        manualDelta: 0,
+        subDetail: "0G, 0A • 0 SOG"
+      }
+    ]
+  },
+  {
+    gameId: "CAR_COL",
+    title: "MONEYLINE",
+    odds: "+100",
+    awayTeam: "CAR",
+    awayName: "CAR Hurricanes",
+    homeTeam: "COL",
+    homeName: "COL Avalanche",
+    awayScore: 0,
+    homeScore: 0,
+    awaySog: 0,
+    homeSog: 0,
+    gameStatus: "pre",
+    statusDetail: "9:10 PM ET",
+    startTime: "Fri Dec 18 • 9:10 PM ET",
+    gameStateText: "9:10 PM ET",
+    legs: [
+      {
+        id: "col_ml_dec18",
+        boyName: "Jackson",
+        playerName: "Colorado Avalanche ML",
+        teamAbbr: "COL",
+        isTeamBet: true,
+        spread: -0.5,
+        odds: "+100",
+        marketLabel: "Moneyline (+100)",
+        statType: "moneyline",
+        target: 1,
+        apiStat: 0,
+        manualDelta: 0,
+        subDetail: "0 - 0 • Awaiting Puck Drop"
+      }
+    ]
+  },
+  {
+    gameId: "MTL_BUF",
+    title: "SAME GAME PARLAY",
+    odds: "SGP",
+    awayTeam: "MTL",
+    awayName: "MTL Canadiens",
+    homeTeam: "BUF",
+    homeName: "BUF Sabres",
+    awayScore: 0,
+    homeScore: 0,
+    awaySog: 0,
+    homeSog: 0,
+    gameStatus: "pre",
+    statusDetail: "7:40 PM ET",
+    startTime: "Fri Dec 18 • 7:40 PM ET",
+    gameStateText: "7:40 PM ET",
+    legs: [
+      {
+        id: "thompson_goals_dec18",
+        boyName: "Alex",
+        playerName: "Tage Thompson",
+        team: "BUF",
+        odds: "+125",
+        marketLabel: "Anytime Goal Scorer (+125)",
+        statType: "goals",
+        target: 1,
+        apiStat: 0,
+        manualDelta: 0,
+        subDetail: "0G, 0A • 0 SOG"
+      },
+      {
+        id: "benson_pts_dec18",
+        boyName: "Edward",
+        playerName: "Zach Benson",
+        team: "BUF",
+        odds: "-140",
+        marketLabel: "1+ Points (-140)",
+        statType: "points",
+        target: 1,
+        apiStat: 0,
+        manualDelta: 0,
+        subDetail: "0G, 0A • 0 SOG"
+      }
+    ]
+  }
+];
+
 const DEFAULT_DEC05_SLATE = [
   {
     gameId: "TOR_CAR",
@@ -1957,8 +2117,20 @@ function getSlateForDate(dateStr) {
   if (dateStr === '2026-12-05') {
     return JSON.parse(JSON.stringify(DEFAULT_DEC05_SLATE));
   }
+  if (dateStr === '2026-12-18') {
+    return JSON.parse(JSON.stringify(DEFAULT_DEC18_SLATE));
+  }
   return [];
 }
+
+const KNOWN_DEC18_PLAYERS = {
+  Ben: { name: 'Quinn Hughes', target: 3, type: 'shots', odds: '+116', label: '3+ Shots on Goal (+116)' },
+  Will: { name: 'Blake Coleman', target: 1, type: 'points', odds: '-155', label: '1+ Points (-155)' },
+  Axel: { name: 'Moritz Seider', target: 1, type: 'points', odds: '-105', label: '1+ Points (-105)' },
+  Jackson: { name: 'Colorado Avalanche ML', target: 1, type: 'moneyline', odds: '+100', label: 'Moneyline (+100)', isTeamBet: true, teamAbbr: 'COL', spread: -0.5 },
+  Alex: { name: 'Tage Thompson', target: 1, type: 'goals', odds: '+125', label: 'Anytime Goal Scorer (+125)' },
+  Edward: { name: 'Zach Benson', target: 1, type: 'points', odds: '-140', label: '1+ Points (-140)' }
+};
 
 const KNOWN_DEC05_PLAYERS = {
   Jackson: { name: 'Darren Raddysh', target: 2, type: 'shots', odds: '-220', label: '2+ Total Shots on Goal (-220)' },
@@ -2108,7 +2280,10 @@ const PLAYER_NICKNAME_ALIASES = {
   'aho': 'Sebastian Aho',
   'svech': 'Andrei Svechnikov',
   'svechnikov': 'Andrei Svechnikov',
-  'jarvis': 'Seth Jarvis'
+  'jarvis': 'Seth Jarvis',
+  'seider': 'Moritz Seider',
+  'coleman': 'Blake Coleman',
+  'benson': 'Zach Benson'
 };
 
 function resolveTeamFromPickText(pickText) {
@@ -2132,6 +2307,38 @@ function parsePickIntoLeg(boyName, pickObj) {
   const pickText = (pickObj.pick_text || '').trim();
   const oddsStr = (pickObj.odds || '').trim();
   const betTypeRaw = (pickObj.bet_type || pickObj.betType || '').toLowerCase();
+
+  // Official Dec 18 canonical mapping (FanDuel 6-Leg SGP+: $30 @ +3334 -> $1,000.23)
+  if (state.currentFridayStr === '2026-12-18' && KNOWN_DEC18_PLAYERS[boyName]) {
+    const known = KNOWN_DEC18_PLAYERS[boyName];
+    if (known.isTeamBet) {
+      return {
+        id: `${boyName.toLowerCase()}_${known.type}_dec18`,
+        boyName: boyName,
+        playerName: known.name,
+        teamAbbr: known.teamAbbr,
+        isTeamBet: true,
+        spread: known.spread,
+        odds: known.odds,
+        marketLabel: known.label,
+        statType: known.type,
+        target: known.target,
+        apiStat: 0,
+        subDetail: '0 - 0 • Awaiting Puck Drop'
+      };
+    }
+    return {
+      id: `${boyName.toLowerCase()}_${known.type}_dec18`,
+      boyName: boyName,
+      playerName: known.name,
+      odds: known.odds,
+      marketLabel: known.label,
+      statType: known.type,
+      target: known.target,
+      apiStat: 0,
+      subDetail: '0G, 0A • 0 SOG'
+    };
+  }
 
   // Official Dec 5 canonical mapping (Saturday Night Redemption theScore BET 6-Leg SGP+: $30 @ +2601 -> $810.27)
   if (state.currentFridayStr === '2026-12-05' && KNOWN_DEC05_PLAYERS[boyName]) {
@@ -2391,15 +2598,22 @@ function parsePickIntoLeg(boyName, pickObj) {
   const isGoal = !isShot && /\b(goals?|anytime\s*goal(?:\s*scorer)?|atgs)\b/i.test(pickText);
 
   const overMatch = pickText.match(/(?:over|o)\s*(\d+(?:\.\d+)?)/i);
-  const plusMatch = pickText.match(/(\d+)\+\s*(?:saves?|sv|shots?|sog|goals?|assists?|ast|points?|pts|blocks?|blk|hits?)/i);
+  const decimalPlusMatch = pickText.match(/(?:^|\s|[—\-–])(\d+\.\d+)\+\s*(?:saves?|sv|shots?|sog|goals?|assists?|ast|points?|pts|blocks?|blk|hits?)\b/i);
+  const plusMatch = pickText.match(/(?:^|\s|[—\-–])(?:(\d+)\+|\+(\d+))\s*(?:saves?|sv|shots?|sog|goals?|assists?|ast|points?|pts|blocks?|blk|hits?)\b/i);
+  const plainNumMatch = pickText.match(/(?:^|\s|[—\-–])(\d+)\s+(?:saves?|sv|shots?|sog|goals?|assists?|ast|points?|pts|blocks?|blk|hits?)\b/i);
+  const overLineStr = overMatch ? overMatch[1] : (decimalPlusMatch ? decimalPlusMatch[1] : null);
 
   function extractTarget(defaultVal) {
-    if (overMatch) {
-      const val = parseFloat(overMatch[1]);
+    if (overLineStr !== null) {
+      const val = parseFloat(overLineStr);
       return Math.floor(val) + 1;
     }
     if (plusMatch) {
-      return Math.max(1, parseInt(plusMatch[1], 10));
+      const rawPlus = plusMatch[1] || plusMatch[2];
+      return Math.max(1, parseInt(rawPlus, 10));
+    }
+    if (plainNumMatch) {
+      return Math.max(1, parseInt(plainNumMatch[1], 10));
     }
     return defaultVal;
   }
@@ -2407,52 +2621,53 @@ function parsePickIntoLeg(boyName, pickObj) {
   if (isSave) {
     statType = 'saves';
     target = extractTarget(25);
-    marketLabel = overMatch ? `Over ${overMatch[1]} Goalie Saves` : `${target}+ Goalie Saves`;
+    marketLabel = overLineStr !== null ? `Over ${overLineStr} Goalie Saves` : `${target}+ Goalie Saves`;
   } else if (isBlock) {
     statType = 'blocks';
     target = extractTarget(2);
-    marketLabel = overMatch ? `Over ${overMatch[1]} Blocked Shots` : `${target}+ Blocked Shots`;
+    marketLabel = overLineStr !== null ? `Over ${overLineStr} Blocked Shots` : `${target}+ Blocked Shots`;
   } else if (isHit) {
     statType = 'hits';
     target = extractTarget(3);
-    marketLabel = overMatch ? `Over ${overMatch[1]} Hits` : `${target}+ Hits`;
+    marketLabel = overLineStr !== null ? `Over ${overLineStr} Hits` : `${target}+ Hits`;
   } else if (isShot) {
     statType = 'shots';
     target = extractTarget(3);
-    marketLabel = overMatch ? `Over ${overMatch[1]} Shots on Goal` : `${target}+ Shots on Goal`;
+    marketLabel = overLineStr !== null ? `Over ${overLineStr} Shots on Goal` : `${target}+ Shots on Goal`;
   } else if (isAssist) {
     statType = 'assists';
     target = extractTarget(1);
-    marketLabel = overMatch ? `Over ${overMatch[1]} Total Assists` : (target === 1 ? 'Over 0.5 Total Assists' : `${target}+ Total Assists`);
+    marketLabel = overLineStr !== null ? `Over ${overLineStr} Total Assists` : (target === 1 ? 'Over 0.5 Total Assists' : `${target}+ Total Assists`);
   } else if (isGoal) {
     statType = 'goals';
     target = extractTarget(1);
     marketLabel = /anytime\s*goal/i.test(pickText)
       ? 'Anytime Goal Scorer'
-      : (overMatch ? `Over ${overMatch[1]} Total Goals` : (target === 1 ? 'Over 0.5 Total Goals' : `${target}+ Total Goals`));
+      : (overLineStr !== null ? `Over ${overLineStr} Total Goals` : (target === 1 ? 'Over 0.5 Total Goals' : `${target}+ Total Goals`));
   } else {
     statType = 'points';
     target = extractTarget(1);
-    marketLabel = overMatch ? `Over ${overMatch[1]} Total Points` : (target === 1 ? 'Over 0.5 Total Points' : `${target}+ Total Points`);
+    marketLabel = overLineStr !== null ? `Over ${overLineStr} Total Points` : (target === 1 ? 'Over 0.5 Total Points' : `${target}+ Total Points`);
   }
 
-  if (oddsStr) {
-    marketLabel = `${marketLabel} (${oddsStr})`;
+  const displayOddsStr = (oddsStr && !/^[+-]/.test(oddsStr) && /^\d+$/.test(oddsStr)) ? `+${oddsStr}` : oddsStr;
+  if (displayOddsStr) {
+    marketLabel = `${marketLabel} (${displayOddsStr})`;
   }
 
   // Clean player name from market descriptors
   playerName = pickText
     .replace(/^[•©@*\-\s]+/, '')
-    .replace(/\s*[—\-–]\s*(?:points?|shots?(?:\s*on\s*goal)?|sog|goals?|assists?|saves?|blocks?|blocked\s*shots?|hits?|over|under|\d+\+|anytime).*/i, '')
-    .replace(/\s+(?:over|under)\s+\d+(?:\.\d+)?.*/i, '')
-    .replace(/\s+\d+\+\s*(?:points?|pts|shots?|sog|goals?|assists?|ast|saves?|sv|blocks?|blk|hits?).*/i, '')
+    .replace(/\s*[—\-–]\s*(?:points?|shots?(?:\s*on\s*goal)?|sog|goals?|assists?|saves?|blocks?|blocked\s*shots?|hits?|over|under|\+?\d+(?:\.\d+)?\+?|anytime).*/i, '')
+    .replace(/\s+(?:over|under|o)\s*\d+(?:\.\d+)?.*/i, '')
+    .replace(/\s+(?:\+\d+|\d+(?:\.\d+)?\+?)\s*(?:points?|pts|shots?(?:\s*on\s*goal)?|sog|goals?|assists?|ast|saves?|sv|blocks?|blocked\s*shots?|hits?)\b.*/i, '')
     .replace(/\s+anytime\s*goal.*/i, '')
-    .replace(/\s*@\s*[+-]\d+.*/i, '')
-    .replace(/\s*\([+-]\d+\)\s*$/, '')
+    .replace(/\s*@\s*[+-]?\d+.*/i, '')
+    .replace(/\s*\([+-]?\d+\)\s*$/, '')
     .trim();
 
   if (!playerName || playerName === pickText) {
-    const splitMatch = pickText.match(/^([A-Za-z\s.'-]+?)\s+(?:[—\-–]\s*)?(?:over|under|\d+)/i);
+    const splitMatch = pickText.match(/^([A-Za-z\s.'-]+?)\s+(?:[—\-–]\s*)?(?:over|under|\+?\d)/i);
     if (splitMatch) {
       playerName = splitMatch[1].trim();
     }
@@ -2535,7 +2750,8 @@ function syncTrackerFromRealPicks() {
                       state.currentFridayStr === '2026-11-13' ||
                       state.currentFridayStr === '2026-11-21' ||
                       state.currentFridayStr === '2026-11-27' ||
-                      state.currentFridayStr === '2026-12-05';
+                      state.currentFridayStr === '2026-12-05' ||
+                      state.currentFridayStr === '2026-12-18';
   if (!isKnownWeek) {
     const groupedGames = {};
     SQUAD.forEach(boy => {
@@ -4837,6 +5053,10 @@ function renderTracker() {
     americanOdds = (state.masterSlip.total_odds && state.masterSlip.total_odds !== '--')
       ? state.masterSlip.total_odds
       : decimalToAmerican(totalOddsMulti);
+  } else if (state.currentFridayStr === '2026-12-18') {
+    payout = "1000.23";
+    totalOddsMulti = 33.34;
+    americanOdds = "+3334";
   } else if (state.currentFridayStr === '2026-12-05') {
     payout = "810.27";
     totalOddsMulti = 27.01;
@@ -5857,6 +6077,15 @@ function formatGameTime(utcString) {
   }
 }
 
+const DEFAULT_DEC18_PICKS = {
+  Ben: { user_name: 'Ben', boy: 'Ben', game: 'ANA @ MIN', game_title: 'ANA Ducks @ MIN Wild', bet_type: 'Player Prop', pick_text: 'Quinn Hughes — 3+ Shots on Goal', odds: '+116', chirp: 'Please daddy', locked: true },
+  Will: { user_name: 'Will', boy: 'Will', game: 'ANA @ MIN', game_title: 'ANA Ducks @ MIN Wild', bet_type: 'Player Prop', pick_text: 'Blake Coleman — 1+ Points', odds: '-155', chirp: '8/10 L10 let’s go', locked: true },
+  Axel: { user_name: 'Axel', boy: 'Axel', game: 'DET @ PHI', game_title: 'DET Red Wings @ PHI Flyers', bet_type: 'Player Prop', pick_text: 'Moritz Seider — 1+ Points', odds: '-105', chirp: 'due for a point', locked: true },
+  Jackson: { user_name: 'Jackson', boy: 'Jackson', game: 'CAR @ COL', game_title: 'CAR Hurricanes @ COL Avalanche', bet_type: 'Moneyline', pick_text: 'Colorado Avalanche Moneyline', odds: '+100', chirp: '', locked: true },
+  Alex: { user_name: 'Alex', boy: 'Alex', game: 'MTL @ BUF', game_title: 'MTL Canadiens @ BUF Sabres', bet_type: 'Player Prop', pick_text: 'Tage Thompson — Anytime Goal Scorer', odds: '+125', chirp: '', locked: true },
+  Edward: { user_name: 'Edward', boy: 'Edward', game: 'MTL @ BUF', game_title: 'MTL Canadiens @ BUF Sabres', bet_type: 'Player Prop', pick_text: 'Zach Benson — 1+ Points', odds: '-140', chirp: 'Dobes is swish cheeeeseee 🧀🧀🧀', locked: true }
+};
+
 const DEFAULT_DEC05_PICKS = {
   Jackson: { user_name: 'Jackson', boy: 'Jackson', game: 'TOR @ CAR', game_title: 'TOR Maple Leafs @ CAR Hurricanes', bet_type: 'Player Prop', pick_text: 'Darren Raddysh — 2+ Shots on Goal', odds: '-220', chirp: 'welp ig this', locked: true },
   Alex: { user_name: 'Alex', boy: 'Alex', game: 'COL @ NYR', game_title: 'COL Avalanche @ NYR Rangers', bet_type: 'Player Prop', pick_text: 'Brock Nelson — 1+ Goals', odds: '+175', chirp: '', locked: true },
@@ -6025,6 +6254,16 @@ const DEFAULT_MASTER_SLIPS = {
     total_odds: '+2601',
     potential_payout: 810.27,
     notes: 'Saturday Night Redemption SGP+ placed on theScore BET by Jackson ($30.00 @ +2601 -> $810.27 potential payout)'
+  },
+  '2026-12-18': {
+    id: '2026-12-18',
+    week_date: '2026-12-18',
+    bettor_name: 'Alex',
+    status: 'placed',
+    stake: 30,
+    total_odds: '+3334',
+    potential_payout: 1000.23,
+    notes: 'Placed on FanDuel by Alex ($30.00 6-Leg SGP+ @ +3334 -> $1,000.23 potential payout)'
   }
 };
 
@@ -6064,7 +6303,12 @@ function loadLocalData(dateStr) {
       state.isPlaced = !!parsed.isPlaced;
       // If an official placed/settled master slip exists in code, ensure local draft upgrades cleanly
       if (state.masterSlip && ['placed', 'won', 'lost'].includes(state.masterSlip.status)) {
-        if (dateStr === '2026-12-05') {
+        if (dateStr === '2026-12-18') {
+          state.legs = JSON.parse(JSON.stringify(DEFAULT_DEC18_PICKS));
+          state.stake = 30;
+          state.isPlaced = true;
+          saveLocalData(dateStr);
+        } else if (dateStr === '2026-12-05') {
           state.legs = JSON.parse(JSON.stringify(DEFAULT_DEC05_PICKS));
           state.stake = 30;
           state.isPlaced = true;
@@ -6083,7 +6327,11 @@ function loadLocalData(dateStr) {
   }
 
   // Prepopulate if opening canonical weeks
-  if (dateStr === '2026-12-05') {
+  if (dateStr === '2026-12-18') {
+    state.legs = JSON.parse(JSON.stringify(DEFAULT_DEC18_PICKS));
+    state.stake = 30;
+    state.isPlaced = true;
+  } else if (dateStr === '2026-12-05') {
     state.legs = JSON.parse(JSON.stringify(DEFAULT_DEC05_PICKS));
     state.stake = 30;
     state.isPlaced = true;
@@ -7133,8 +7381,16 @@ function setupSupabaseRealtime() {
             state.legs[row.user_name] = payload.new;
           }
           saveLocalData(state.currentFridayStr);
+          if (state.isPlaced) {
+            syncTrackerFromRealPicks();
+            saveTrackerData();
+          }
           playSound('lock');
           renderAll();
+          if (state.isPlaced) {
+            renderTracker();
+            fetchAllLiveStats(false);
+          }
           showToast(`${row.user_name} locked in their pick live!`, 'fire');
         }
       })
@@ -7546,10 +7802,10 @@ function renderSportsbookTicket() {
   const hasValidMasterOdds = state.masterSlip && state.masterSlip.total_odds && state.masterSlip.total_odds !== '--';
   const displayOdds = hasValidMasterOdds
     ? state.masterSlip.total_odds
-    : (state.currentFridayStr === '2026-12-05' ? '+2601' : (state.currentFridayStr === '2026-11-27' ? '+2687' : (state.currentFridayStr === '2026-11-21' ? '+2233' : (state.currentFridayStr === '2026-11-13' ? '+5525' : (state.currentFridayStr === '2026-11-06' ? '+1414' : (state.currentFridayStr === '2026-10-30' ? '+2394' : totals.american))))));
+    : (state.currentFridayStr === '2026-12-18' ? '+3334' : (state.currentFridayStr === '2026-12-05' ? '+2601' : (state.currentFridayStr === '2026-11-27' ? '+2687' : (state.currentFridayStr === '2026-11-21' ? '+2233' : (state.currentFridayStr === '2026-11-13' ? '+5525' : (state.currentFridayStr === '2026-11-06' ? '+1414' : (state.currentFridayStr === '2026-10-30' ? '+2394' : totals.american)))))));
   const displayPayout = (state.masterSlip && state.masterSlip.potential_payout)
     ? parseFloat(state.masterSlip.potential_payout)
-    : (state.currentFridayStr === '2026-12-05' ? 810.27 : (state.currentFridayStr === '2026-11-27' ? 836.07 : (state.currentFridayStr === '2026-11-21' ? 700.00 : (state.currentFridayStr === '2026-11-13' ? 1406.25 : (state.currentFridayStr === '2026-11-06' ? 454.41 : (state.currentFridayStr === '2026-10-30' ? 748.20 : totals.payout))))));
+    : (state.currentFridayStr === '2026-12-18' ? 1000.23 : (state.currentFridayStr === '2026-12-05' ? 810.27 : (state.currentFridayStr === '2026-11-27' ? 836.07 : (state.currentFridayStr === '2026-11-21' ? 700.00 : (state.currentFridayStr === '2026-11-13' ? 1406.25 : (state.currentFridayStr === '2026-11-06' ? 454.41 : (state.currentFridayStr === '2026-10-30' ? 748.20 : totals.payout)))))));
   const displayProfit = displayPayout - state.stake;
   const displayDecimal = displayPayout / (state.stake || 1);
 
@@ -8677,7 +8933,7 @@ function setupEvents() {
   });
 }
 
-const APP_BUILD_VERSION = '7.14';
+const APP_BUILD_VERSION = '7.16';
 
 async function checkLiveAppVersion() {
   try {
