@@ -191,7 +191,8 @@ async function main() {
       }
       state.odds = result; // every game, for comparing with the app's site before adding it to CHECKED
       state.report.odds = Object.keys(result).map(Number);
-      const shown = Object.fromEntries(Object.entries(result).filter(([no]) => CHECKED.includes(Number(no))));
+      const shown = Object.fromEntries(Object.entries(result).filter(([no]) => CHECKED.includes(Number(no)))
+        .map(([no, { winner60, ...compared }]) => [no, compared])); // the 60-minute winner odds weren't compared
       state.report.shown = Object.keys(shown).map(Number);
       if (SHOW_IN_APP) await writeRow('wjc-odds', { source: BOOK_NAME, updatedAt: new Date().toISOString(), games: shown });
     }
