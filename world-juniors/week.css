@@ -1,0 +1,51 @@
+/* World Juniors week: layout for its own screens. Colours live in themes/world-juniors. */
+html.wjc-week .view-nav-tabs:not(.wjc-tabs),
+html.wjc-week .scoreboard-ribbon:not(.wjc-ribbon),
+html.wjc-week #slipBuilderView,
+html.wjc-week #liveTrackerView,
+html.wjc-week:not(.wjc-show-nhl) main:not(#wjcMain),
+html.wjc-week.wjc-show-nhl #wjcMain,
+html.wjc-week.wjc-show-nhl .wjc-ribbon { display: none !important; }
+
+#wjcMain { max-width: 760px; }
+#wjcMain button, .wjc-modal button { min-height: 44px; }
+.wjc-stack { display: grid; gap: 14px; }
+.wjc-stack > * { min-width: 0; }
+.wjc-pad { padding: 14px 16px; }
+.wjc-test { background: #fff4cc; border: 1px solid #d9b84a; border-radius: 10px; padding: 10px 14px; font-size: .84rem; color: #4a3a05; }
+.wjc-alert { background: #fdeeed; border: 1px solid #f8b4af; border-radius: 10px; padding: 10px 14px; font-size: .88rem; color: #8c1d15; }
+.wjc-days { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wjc-days button { border: 1.5px solid var(--border-medium); border-radius: 10px; background: #fff; color: var(--text-main); font-weight: 800; font-size: .95rem; cursor: pointer; }
+.wjc-days button[aria-pressed="true"] { background: var(--nhl-black); border-color: var(--nhl-black); color: #fff; }
+.wjc-h { font-size: 1.15rem; font-weight: 800; line-height: 1.25; }
+.wjc-sub { font-size: .86rem; color: var(--text-secondary); }
+.wjc-facts { display: grid; gap: 6px; margin-top: 10px; font-size: .9rem; }
+.wjc-facts div { display: flex; justify-content: space-between; gap: 12px; }
+.wjc-facts dt { color: var(--text-secondary); }
+.wjc-facts dd { font-weight: 700; text-align: right; }
+.wjc-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.wjc-row > * { min-width: 0; }
+.wjc-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.wjc-btns > * { flex: 1 1 auto; }
+.wjc-text { overflow-wrap: anywhere; }
+.wjc-teams { display: grid; gap: 6px; flex: 1 1 170px; }
+.wjc-team { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.wjc-team b { margin-left: auto; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.wjc-status { font-size: .8rem; font-weight: 800; padding: 4px 9px; border-radius: 99px; background: var(--nhl-subcard); color: var(--text-secondary); white-space: nowrap; }
+.wjc-status.live, .wjc-status.miss { background: #fdeeed; color: #a8231a; }
+.wjc-status.hit { background: #e6f6ee; color: #0a6640; }
+.wjc-small { border: 1px solid var(--border-medium); border-radius: 8px; background: #fff; color: var(--text-main); font-weight: 700; font-size: .86rem; padding: 0 12px; cursor: pointer; }
+.wjc-small.on { background: var(--nhl-black); border-color: var(--nhl-black); color: #fff; }
+.wjc-step { display: inline-flex; align-items: center; gap: 8px; }
+.wjc-step button { width: 44px; padding: 0; font-size: 1.2rem; }
+.wjc-step output { min-width: 26px; text-align: center; font-weight: 800; font-size: 1.1rem; }
+.wjc-edit { border-top: 1px solid var(--border-subtle); margin-top: 12px; padding-top: 12px; display: grid; gap: 10px; }
+.wjc-pick { border-top: 1px solid var(--border-subtle); margin-top: 12px; padding-top: 12px; display: grid; gap: 8px; }
+.wjc-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.wjc-table th, .wjc-table td { padding: 9px 4px; text-align: center; border-top: 1px solid var(--border-subtle); }
+.wjc-table th:first-child, .wjc-table td:first-child { text-align: left; font-weight: 700; }
+.wjc-error { color: #a8231a; font-size: .9rem; font-weight: 600; }
+.wjc-error:empty { display: none; }
+.wjc-modal .nhl-input, .wjc-modal .nhl-select { font-size: 16px; } /* smaller text makes iPhones zoom in */
+#wjcMain iframe { display: block; width: 100%; max-width: 540px; height: 460px; margin: 0 auto 8px; border: 0; }
+#wjcMain [hidden] { display: none; }

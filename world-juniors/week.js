@@ -1,0 +1,698 @@
+/**
+ * WORLD JUNIORS WEEK: picks, live tracker and results (temporary)
+ *
+ * Runs beside the Friday app and never changes its picks, results or standings.
+ * Shared data uses the same two tables, in rows the Friday app never opens:
+ *   parlay_legs     one row per guy per day, dated Dec 27 or Dec 29
+ *   friday_parlays  ids starting "wjc-": the placed bet, game scores, pick results
+ */
+(function () {
+  'use strict';
+  const W = window.WJC;
+
+  // Test copies must never reach the friends' real data, in either mode.
+  if (!W.isLive) window.initSupabase = function () {};
+  if (!W.active) return;
+
+  // The Friday app opens its slip scanner when a picture is pasted. Not this week.
+  window.addEventListener('paste', e => {
+    if ([...(e.clipboardData?.items || [])].some(i => i.type.startsWith('image/'))) e.stopImmediatePropagation();
+  });
+
+  const CACHE_KEY = W.isLive ? 'bts_wjc2027_cache_v1' : 'bts_wjc2027_test_v1';
+  const BET_TYPES = ['Winner (with OT)', 'Winner (60 min only)', 'Puckline', 'Total Goals', 'Player Prop', 'Other'];
+  const esc = v => escapeHTML(String(v ?? ''));
+  const now = () => W.now();
+  const allGames = W.days.flatMap(d => d.games);
+  const gameName = g => `${W.teams[g.a]} vs ${W.teams[g.b]}`;
+  const clockTime = t => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Toronto' }) + ' ET';
+  const flag = code => `<img class="team-logo-small" src="themes/world-juniors/flags/${code}.svg" alt="">`;
+
+  // rows: { legs: { 'date|name': row }, info: { id: row } }
+  let rows = { legs: {}, info: {} };
+  let feed = {};            // live scores by game number, if a feed is ever plugged in
+  let view = 'picks';
+  let day = W.days.find(d => now() < Date.parse(d.showUntil)) || W.days[W.days.length - 1];
+  let editingGame = null;
+  let liveGame = null;      // game number showing in the live score box
+  let loaded = !W.isLive;
+  let loadFailed = false;
+  let changeCount = 0;      // spots a save that happened while a load was in flight
+  let saving = 0;
+
+  // ---------------------------------------------------------------- storage
+  function readCache() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CACHE_KEY));
+      if (saved?.legs && saved?.info) rows = saved;
+    } catch (e) {}
+  }
+  function writeCache() {
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(rows)); } catch (e) {}
+  }
+
+  async function load() {
+    if (!W.isLive || saving) return;
+    const startedAt = changeCount;
+    try {
+      if (!state.supabase) throw new Error('not connected');
+      const [legs, info] = await Promise.all([
+        state.supabase.from('parlay_legs').select('*').in('week_date', W.days.map(d => d.date)),
+        state.supabase.from('friday_parlays').select('*').like('id', 'wjc-%')
+      ]);
+      if (legs.error || info.error) throw legs.error || info.error;
+      if (startedAt !== changeCount) return;
+      rows = {
+        legs: Object.fromEntries(legs.data.map(r => [`${r.week_date}|${r.user_name}`, r])),
+        info: Object.fromEntries(info.data.map(r => [r.id, r]))
+      };
+      loadFailed = false;
+      writeCache();
+    } catch (e) {
+      console.warn('World Juniors load failed:', e);
+      loadFailed = true;
+    }
+    loaded = true;
+    render();
+  }
+
+  // Runs one change. Returns true only once it is really saved.
+  async function save(remote, local) {
+    changeCount++;
+    if (W.isLive) {
+      saving++;
+      try {
+        if (!state.supabase) throw new Error('not connected');
+        const { error } = await remote(state.supabase);
+        if (error) throw error;
+      } catch (e) {
+        console.error('World Juniors save failed:', e);
+        return false;
+      } finally {
+        saving--;
+        changeCount++;
+      }
+    }
+    local();
+    writeCache();
+    render();
+    return true;
+  }
+
+  const saveLeg = row => save(
+    db => db.from('parlay_legs').upsert(row, { onConflict: 'week_date,user_name' }),
+    () => { rows.legs[`${row.week_date}|${row.user_name}`] = row; }
+  );
+  const removeLeg = (date, name) => save(
+    db => db.from('parlay_legs').delete().eq('week_date', date).eq('user_name', name),
+    () => { delete rows.legs[`${date}|${name}`]; }
+  );
+  function saveInfo(id, date, notes, extra = {}) {
+    const row = {
+      id, week_date: date, bettor_name: 'Squad', status: 'wjc', stake: 0, total_odds: '--',
+      potential_payout: 0, updated_at: new Date().toISOString(), ...extra, notes: JSON.stringify(notes)
+    };
+    return save(db => db.from('friday_parlays').upsert(row), () => { rows.info[id] = row; });
+  }
+  function readInfo(id) {
+    try { return JSON.parse(rows.info[id]?.notes) || {}; } catch (e) { return {}; }
+  }
+
+  // ---------------------------------------------------------------- facts
+  const legOf = (d, name) => rows.legs[`${d.date}|${name}`];
+  const legsOf = d => SQUAD.map(b => legOf(d, b.name)).filter(Boolean);
+  const gameOfLeg = (d, leg) => d.games.find(g => gameName(g) === leg.game_title);
+  const placedRow = d => (rows.info[`wjc-${d.date}`]?.status === 'placed' ? rows.info[`wjc-${d.date}`] : null);
+
+  function gameClosed(d, g) {
+    return now() >= Date.parse(g.start) || (!!d.lockAt && now() >= Date.parse(d.lockAt));
+  }
+  const dayClosed = d => d.games.every(g => gameClosed(d, g));
+  function legClosed(d, leg) {
+    const g = gameOfLeg(d, leg);
+    return !!placedRow(d) || (g ? gameClosed(d, g) : dayClosed(d));
+  }
+
+  // Scores: a live feed wins when there is one, otherwise what the guys typed in
+  function scoreOf(g) {
+    const typed = readInfo(`wjc-game-${g.no}`);
+    const s = { a: null, b: null, status: 'pre', ot: false, ...typed, ...(feed[g.no] || {}) };
+    if (s.status !== 'pre') { s.a = s.a ?? 0; s.b = s.b ?? 0; }
+    return s;
+  }
+
+  // "3+ shots" and "Over 2.5 shots" both need 3. Anything unclear has no counter.
+  function targetOf(leg) {
+    if (leg.bet_type !== 'Player Prop' || /\bunder\b/i.test(leg.pick_text)) return null;
+    const plus = leg.pick_text.match(/(\d+)\s*\+/);
+    if (plus && !/\.\d*\s*\+/.test(leg.pick_text)) return parseInt(plus[1], 10) || null;
+    const over = leg.pick_text.match(/\b(?:over|o)\s*(\d+(?:\.\d+)?)/i) || leg.pick_text.match(/(\d+\.\d+)\s*\+/);
+    if (over) return Math.floor(parseFloat(over[1])) + 1;
+    return /\banytime\b/i.test(leg.pick_text) ? 1 : null;
+  }
+
+  // A result belongs to one exact pick, so changing the pick clears it
+  const pickKey = leg => [leg.game_title, leg.bet_type, leg.pick_text].join('|');
+  function gradeOf(d, leg) {
+    const saved = readInfo(`wjc-pick-${d.date}-${leg.user_name}`);
+    return saved.pick === pickKey(leg)
+      ? { count: saved.count || 0, result: saved.result || 'pending' }
+      : { count: 0, result: 'pending' };
+  }
+  function ticketResult(d) {
+    const results = legsOf(d).map(l => gradeOf(d, l).result);
+    if (results.includes('miss')) return 'miss';
+    return results.length && results.every(r => r !== 'pending') && results.includes('hit') ? 'hit' : 'pending';
+  }
+  const RESULT_WORD = { hit: 'Hit', miss: 'Missed', push: 'Push', pending: 'Pending' };
+
+  function untilText(t) {
+    const mins = Math.max(1, Math.ceil((t - now()) / 60000));
+    const d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60), m = mins % 60;
+    return [d && `${d}d`, h && `${h}h`, !d && m && `${m}m`].filter(Boolean).join(' ');
+  }
+
+  // ---------------------------------------------------------------- screens
+  const root = {};
+
+  function buildShell() {
+    const sub = document.querySelector('.brand-sub');
+    if (sub) sub.textContent = 'World Juniors Week';
+    document.title = 'Bet the Show | World Juniors Week';
+
+    const tabs = document.createElement('nav');
+    tabs.className = 'view-nav-tabs wjc-tabs';
+    tabs.innerHTML = [['picks', 'Picks'], ['tracker', 'Live Tracker'], ['nhl', 'NHL Stats']]
+      .map(([id, label]) => `<button class="view-tab-btn" data-wjc="tab" data-id="${id}"><span class="tab-label">${label}</span></button>`).join('');
+    document.querySelector('.view-nav-tabs').after(tabs);
+
+    const ribbon = document.createElement('section');
+    ribbon.className = 'scoreboard-ribbon wjc-ribbon';
+    document.querySelector('.scoreboard-ribbon').after(ribbon);
+
+    const main = document.createElement('main');
+    main.id = 'wjcMain';
+    main.className = 'nhl-content wjc-stack';
+    // The live box stays outside the parts that redraw, or it would reload every time
+    main.innerHTML = '<div class="wjc-stack"></div><section class="b365-card wjc-pad" hidden></section><div class="wjc-stack"></div>';
+    ribbon.after(main);
+
+    const modal = document.createElement('div');
+    modal.className = 'nhl-modal-backdrop wjc-modal';
+    document.body.append(modal);
+
+    const [top, live, body] = main.children;
+    Object.assign(root, { tabs, ribbon, main, top, live, body, modal });
+  }
+
+  function render() {
+    if (!root.main) return;
+    document.documentElement.classList.toggle('wjc-show-nhl', view === 'nhl');
+    root.tabs.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.id === view));
+    renderRibbon();
+    if (view !== 'nhl') {
+      root.top.innerHTML = noticesHtml() + daysHtml() + (view === 'tracker' ? summaryHtml() : '');
+      root.body.innerHTML = view === 'picks' ? picksHtml() : trackerHtml();
+    }
+    renderLiveBox();
+  }
+
+  // Sofascore's own score box. The app can't read it, so results are still typed in below.
+  function renderLiveBox() {
+    const show = view === 'tracker';
+    root.live.hidden = !show;
+    if (!show) { root.live.innerHTML = ''; liveGame = null; return; }
+    if (day.games.some(g => g.no === liveGame)) return;
+    const game = day.games.find(g => now() < Date.parse(g.start) + 3 * 3600000) || day.games[day.games.length - 1];
+    liveGame = game.no;
+    root.live.innerHTML = `
+      <label class="wjc-h" for="wjcLive">Live score</label>
+      <select id="wjcLive" class="nhl-select" style="margin:8px 0;font-size:16px">${day.games.map(g =>
+        `<option value="${g.no}" ${g === game ? 'selected' : ''}>${esc(gameName(g))}, ${clockTime(g.start)}</option>`).join('')}</select>
+      <iframe title="Live score from Sofascore" scrolling="no" loading="lazy"></iframe>
+      <p class="wjc-sub">Updates by itself. <a target="_blank" rel="noopener" style="text-decoration:underline">Score box not showing? Open it on Sofascore</a></p>`;
+    const point = no => {
+      liveGame = no;
+      const url = `https://widgets.sofascore.com/en/embed/liveResult?id=${day.games.find(g => g.no === no).live}&widgetTheme=light`;
+      root.live.querySelector('iframe').src = url;
+      root.live.querySelector('a').href = url;
+    };
+    point(game.no);
+    root.live.querySelector('select').addEventListener('change', e => point(Number(e.target.value)));
+  }
+
+  function renderRibbon() {
+    const scroll = root.ribbon.querySelector('.ribbon-scroll')?.scrollLeft || 0;
+    root.ribbon.innerHTML = `
+      <div class="ribbon-label"><span>WORLD JUNIORS</span><span class="ribbon-count">${esc(day.short.toUpperCase())}</span></div>
+      <div class="ribbon-scroll">${day.games.map(g => {
+        const s = scoreOf(g);
+        const line = (code, score) => `
+          <div class="ticker-team-line"><div class="ticker-team-left">
+            <img class="ticker-team-logo" src="themes/world-juniors/flags/${code}.svg" alt=""><span class="ticker-team-abbrev">${code}</span>
+          </div>${s.status === 'pre' ? '' : `<span class="ticker-score">${esc(score)}</span>`}</div>`;
+        return `<div class="ticker-game-chip" data-wjc="tab" data-id="tracker">
+          <div class="ticker-teams">${line(g.a, s.a)}${line(g.b, s.b)}</div>
+          <div class="ticker-status"><div class="ticker-time ${s.status === 'live' ? 'live' : ''}">${statusText(g, s)}</div></div>
+        </div>`;
+      }).join('')}</div>`;
+    root.ribbon.querySelector('.ribbon-scroll').scrollLeft = scroll;
+  }
+
+  function statusText(g, s) {
+    if (s.status === 'final') return s.ot ? 'Final (OT/SO)' : 'Final';
+    if (s.status === 'live') return esc(s.clock || 'Live');
+    return now() >= Date.parse(g.start) ? 'Started, no score yet' : clockTime(g.start);
+  }
+
+  function noticesHtml() {
+    return `
+      ${W.isLive ? '' : `<div class="wjc-test wjc-row"><span><strong>Test copy.</strong> Picks here stay on this phone. The guys can't see them.</span>
+        <button class="wjc-small" data-wjc="clear-test">Clear test picks</button></div>`}
+      ${loadFailed ? `<div class="wjc-alert wjc-row" role="alert"><span>Can't reach the shared slip, so this may be out of date.</span>
+        <button class="wjc-small" data-wjc="reload">Try again</button></div>` : ''}
+      ${loaded ? '' : '<div class="wjc-sub" role="status">Loading the shared slip…</div>'}`;
+  }
+
+  const daysHtml = () => `<div class="wjc-days">${W.days.map(d =>
+    `<button data-wjc="day" data-id="${d.date}" aria-pressed="${d === day}">${esc(d.short)}</button>`).join('')}</div>`;
+
+  function picksHtml() {
+    const legs = legsOf(day);
+    const placed = placedRow(day);
+    const first = Math.min(...day.games.map(g => Date.parse(g.start)));
+    const TBC = 'To be confirmed';
+    const stake = placed ? Number(placed.stake) : day.stake;
+    const deadline = day.lockAt ? clockTime(day.lockAt) : TBC;
+    const cutoff = day.lockAt ? Date.parse(day.lockAt) : first;
+
+    return `
+      <section class="bettor-banner b365-card"><div class="wjc-pad">
+        <h2 class="wjc-h">${esc(day.label)}'s World Juniors ticket</h2>
+        <p class="wjc-sub">${now() < cutoff
+          ? `${untilText(cutoff)} until ${day.lockAt ? 'picks lock' : 'the first game'}`
+          : (dayClosed(day) ? 'Picks are closed' : 'Games are under way')}</p>
+        <dl class="wjc-facts">
+          <div><dt>${placed ? 'Placed by' : 'Placing the bet'}</dt><dd>${esc(placed ? placed.bettor_name : day.placer || TBC)}</dd></div>
+          <div><dt>${placed ? 'Amount bet' : 'Ticket amount'}</dt><dd>${stake ? `$${stake.toFixed(2)}` : TBC}</dd></div>
+          <div><dt>Picks lock</dt><dd>${deadline}</dd></div>
+        </dl>
+        ${day.lockAt ? '' : '<p class="wjc-sub" style="margin-top:8px">Until a lock time is set, each game closes when it starts.</p>'}
+        <div class="progress-labels" style="margin-top:12px"><span class="progress-title">PICKS IN</span><span class="progress-fraction">${legs.length} / ${SQUAD.length}</span></div>
+        <div class="progress-track"><div class="progress-bar" style="width:${legs.length / SQUAD.length * 100}%"></div></div>
+        <div class="wjc-btns" style="margin-top:12px">
+          <button class="nhl-action-btn secondary" data-wjc="chirp">Copy reminder</button>
+          <button class="nhl-action-btn primary" data-wjc="copy">Copy bet slip</button>
+        </div>
+      </div></section>
+      <section class="legs-list" aria-label="Picks">${SQUAD.map(cardHtml).join('')}</section>
+      ${ticketHtml(legs, placed, stake)}
+      <section class="b365-card wjc-pad"><h2 class="wjc-h">${esc(day.label)}'s games</h2>
+        ${day.games.map(g => `<div class="wjc-pick wjc-row">
+          <div class="wjc-teams">${teamLines(g)}</div>
+          <div class="wjc-sub">${clockTime(g.start)}<br>${esc(g.venue)}</div>
+          ${gameClosed(day, g) || placed ? '<span class="wjc-status">Closed</span>'
+            : `<button class="wjc-small" data-wjc="pick" data-game="${g.no}">Pick this game</button>`}
+        </div>`).join('')}
+      </section>`;
+  }
+
+  const teamLines = (g, s) => [[g.a, s?.a], [g.b, s?.b]].map(([c, score]) =>
+    `<div class="wjc-team">${flag(c)}<span>${esc(W.teams[c])}</span>${s && s.status !== 'pre' ? `<b>${esc(score)}</b>` : ''}</div>`).join('');
+
+  function cardHtml(boy) {
+    const leg = legOf(day, boy.name);
+    const top = tag => `<div class="leg-card-top"><div class="boy-info-group"><div class="boy-jersey">${boy.initials}</div>
+      <span class="boy-name-text">${boy.name}</span></div>${tag}</div>`;
+    if (!leg) {
+      const closed = dayClosed(day) || placedRow(day);
+      return `<div class="leg-card-nhl empty">${top(`<span class="leg-status-tag waiting">${closed ? 'NO PICK' : 'WAITING'}</span>`)}
+        ${closed ? '' : `<div class="empty-action-row"><span class="empty-state-text">No ${esc(day.label)} pick yet.</span>
+          <button class="lock-in-leg-btn" data-wjc="pick" data-boy="${boy.name}">+ Add pick</button></div>`}</div>`;
+    }
+    const closed = legClosed(day, leg);
+    const grade = gradeOf(day, leg).result;
+    return `<div class="leg-card-nhl locked">
+      ${top(grade === 'pending' ? `<span class="leg-status-tag locked">${closed ? 'LOCKED' : 'PICK IN'}</span>`
+        : `<span class="wjc-status ${grade}">${RESULT_WORD[grade]}</span>`)}
+      <div class="leg-pick-box"><div class="wjc-text"><div class="matchup-tag">${esc(leg.game_title)} • ${esc(leg.bet_type)}</div>
+        <div class="pick-headline">${esc(leg.pick_text)}</div></div>
+        <div class="odds-pill-box"><div class="odds-num">${esc(formatOddsAmericanDisplay(leg.odds))}</div>
+        <div class="odds-dec-sub">${americanToDecimal(leg.odds).toFixed(2)}x</div></div></div>
+      ${leg.chirp ? `<div class="leg-chirp-row wjc-text"><span>"${esc(leg.chirp)}"</span></div>` : ''}
+      ${closed ? '' : `<div class="wjc-btns" style="margin-top:10px">
+        <button class="wjc-small" data-wjc="pick" data-boy="${boy.name}">Change</button>
+        <button class="wjc-small" data-wjc="remove" data-boy="${boy.name}">Remove</button></div>`}
+    </div>`;
+  }
+
+  function ticketHtml(legs, placed, stake) {
+    const totals = calculateParlayTotals(legs, stake || 5);
+    const slipPayout = placed && Number(placed.potential_payout);
+    const slipOdds = placed && placed.total_odds !== '--' && placed.total_odds;
+    const payout = slipPayout || totals.payout;
+    return `
+      <section class="sportsbook-ticket b365-card">
+        <div class="ticket-top"><div class="ticket-brand-row"><span class="ticket-logo">WORLD JUNIORS TICKET</span>
+          <span class="ticket-badge ${placed ? 'ready' : ''}">${placed ? 'BET PLACED' : `${legs.length}/${SQUAD.length} PICKS`}</span></div>
+          <div class="ticket-date-line">${esc(day.short)}, 2026</div></div>
+        <div class="ticket-legs-box">${SQUAD.map(b => {
+          const l = legOf(day, b.name);
+          return `<div class="ticket-leg-row" ${l ? '' : 'style="opacity:.6"'}><span class="t-boy-name">${b.name}</span>
+            <span class="t-pick-desc">${l ? esc(l.pick_text) : 'No pick yet'}</span><span class="t-odds">${l ? esc(formatOddsAmericanDisplay(l.odds)) : '--'}</span></div>`;
+        }).join('')}</div>
+        <div class="ticket-math-section">
+          <div class="math-row"><span class="math-label">${slipOdds ? 'ODDS ON THE SLIP' : 'ODDS MULTIPLIED TOGETHER'}</span>
+            <span class="odds-american">${legs.length || slipOdds ? esc(slipOdds || totals.american) : '--'}</span></div>
+          <div class="payout-box"><div class="payout-label">${slipPayout ? 'PAYS IF ALL HIT' : (stake ? 'ESTIMATED RETURN' : 'ESTIMATED RETURN PER $5 BET')}</div>
+            <div class="payout-number">${legs.length || slipPayout ? `$${payout.toFixed(2)}` : '--'}</div>
+            ${slipPayout ? '' : '<div class="payout-profit-line">Your sportsbook may pay less when picks share a game.</div>'}</div>
+        </div>
+        <div class="ticket-actions-group">${placed
+          ? '<button class="btn-ticket secondary" data-wjc="unplace">Undo "bet placed"</button>'
+          : `<button class="btn-ticket b365-btn-green" data-wjc="place" ${legs.length ? '' : 'disabled style="opacity:.5"'}>Mark bet as placed</button>`}</div>
+      </section>`;
+  }
+
+  function summaryHtml() {
+    const legs = legsOf(day);
+    const hits = legs.filter(l => gradeOf(day, l).result === 'hit').length;
+    const outcome = ticketResult(day);
+    const placed = placedRow(day);
+    return `
+      <section class="b365-card wjc-pad">
+        <div class="wjc-row"><h2 class="wjc-h">World Juniors tracker</h2>
+          <span class="wjc-status ${outcome}">${outcome === 'hit' ? 'All hit' : outcome === 'miss' ? 'Ticket lost' : (placed ? 'Bet placed' : 'Not placed yet')}</span></div>
+        <p class="wjc-sub" style="margin:4px 0 10px">${hits} of ${legs.length} picks hit</p>
+        <div class="tracker-overall-track"><div class="tracker-overall-bar" style="width:${legs.length ? hits / legs.length * 100 : 0}%"></div></div>
+        <p class="wjc-sub" style="margin-top:10px">Scores and hits below are typed in by the guys and show on every phone. <a href="${W.gamesUrl}" target="_blank" rel="noopener" style="text-decoration:underline">Official scores on iihf.com</a></p>
+      </section>`;
+  }
+
+  function trackerHtml() {
+    const legs = legsOf(day);
+    const other = legs.filter(l => !gameOfLeg(day, l));
+    return `
+      ${day.games.map(g => gameHtml(g, legs.filter(l => gameOfLeg(day, l) === g))).join('')}
+      ${other.length ? `<section class="b365-card wjc-pad"><h3 class="wjc-h">Other picks</h3>${other.map(legTrackHtml).join('')}</section>` : ''}
+      ${recordHtml()}`;
+  }
+
+  function gameHtml(g, legs) {
+    const s = scoreOf(g);
+    const step = (side, code) => `<div class="wjc-row"><span class="wjc-team">${esc(W.teams[code])}</span><span class="wjc-step">
+      <button class="wjc-small" data-wjc="score" data-game="${g.no}" data-side="${side}" data-by="-1" aria-label="${esc(W.teams[code])} minus one">−</button><output>${esc(s[side] ?? 0)}</output>
+      <button class="wjc-small" data-wjc="score" data-game="${g.no}" data-side="${side}" data-by="1" aria-label="${esc(W.teams[code])} plus one">+</button></span></div>`;
+    return `<section class="b365-card wjc-pad">
+      <div class="wjc-row"><div class="wjc-teams">${teamLines(g, s)}</div><span class="wjc-status ${s.status === 'live' ? 'live' : ''}">${statusText(g, s)}</span></div>
+      ${legs.map(legTrackHtml).join('')}
+      ${feed[g.no] ? '' : editingGame === g.no ? `<div class="wjc-edit">
+        <div class="wjc-btns">${[['pre', 'Not started'], ['live', 'Live'], ['final', 'Final']].map(([v, t]) =>
+          `<button class="wjc-small ${s.status === v ? 'on' : ''}" data-wjc="status" data-game="${g.no}" data-id="${v}">${t}</button>`).join('')}</div>
+        ${s.status === 'pre' ? '' : step('a', g.a) + step('b', g.b) +
+          `<button class="wjc-small ${s.ot ? 'on' : ''}" data-wjc="ot" data-game="${g.no}" aria-pressed="${!!s.ot}">Went to overtime or shootout</button>`}
+        <button class="nhl-btn primary" data-wjc="edit-game" data-game="">Done</button></div>`
+        : `<button class="wjc-small" style="margin-top:12px;width:100%" data-wjc="edit-game" data-game="${g.no}">Update score</button>`}
+    </section>`;
+  }
+
+  function legTrackHtml(leg) {
+    const { count, result } = gradeOf(day, leg);
+    const target = targetOf(leg);
+    const boy = esc(leg.user_name);
+    return `<div class="wjc-pick">
+      <div class="wjc-row"><strong>${boy}</strong><span class="wjc-status ${result}">${RESULT_WORD[result]}</span></div>
+      <div class="wjc-text">${esc(leg.pick_text)} <span class="wjc-sub">${esc(leg.bet_type)}, ${esc(formatOddsAmericanDisplay(leg.odds))}</span></div>
+      ${target ? `<div class="wjc-row"><span class="wjc-sub">${count} of ${target} so far</span><span class="wjc-step">
+        <button class="wjc-small" data-wjc="count" data-boy="${boy}" data-by="-1" aria-label="${boy} minus one">−</button><output>${count}</output>
+        <button class="wjc-small" data-wjc="count" data-boy="${boy}" data-by="1" aria-label="${boy} plus one">+</button></span></div>
+        <div class="tracker-overall-track"><div class="tracker-overall-bar" style="width:${Math.min(100, count / target * 100)}%"></div></div>` : ''}
+      <div class="wjc-btns">${['hit', 'miss', 'push'].map(r =>
+        `<button class="wjc-small ${result === r ? 'on' : ''}" data-wjc="grade" data-boy="${boy}" data-id="${r}" aria-pressed="${result === r}">${r === 'miss' ? 'Miss' : RESULT_WORD[r]}</button>`).join('')}</div>
+    </div>`;
+  }
+
+  function recordHtml() {
+    const tally = SQUAD.map(b => {
+      const t = { hit: 0, miss: 0, push: 0, pending: 0 };
+      W.days.forEach(d => { const l = legOf(d, b.name); if (l) t[gradeOf(d, l).result]++; });
+      return { name: b.name, ...t };
+    });
+    return `<section class="b365-card wjc-pad"><h2 class="wjc-h">World Juniors record</h2>
+      <p class="wjc-sub" style="margin-bottom:8px">Both days. This doesn't count toward the NHL standings.</p>
+      <table class="wjc-table"><thead><tr><th>Name</th><th>Hit</th><th>Missed</th><th>Push</th><th>Pending</th></tr></thead>
+      <tbody>${tally.map(t => `<tr><td>${t.name}</td><td>${t.hit}</td><td>${t.miss}</td><td>${t.push}</td><td>${t.pending}</td></tr>`).join('')}</tbody></table></section>`;
+  }
+
+  // ---------------------------------------------------------------- pop-ups
+  function openModal(title, body, saveLabel = 'Save') {
+    root.modal.innerHTML = `<div class="nhl-modal-card b365-card" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      <div class="modal-top"><div class="modal-title-group"><span class="modal-tag">WORLD JUNIORS • ${esc(day.short.toUpperCase())}</span>
+      <h3 class="modal-title">${esc(title)}</h3></div><button type="button" class="modal-close" data-wjc="close" aria-label="Close">&times;</button></div>
+      <form class="modal-form" novalidate>${body}<p class="wjc-error" role="alert"></p>
+      <div class="modal-bottom"><button type="button" class="nhl-btn outline" data-wjc="close">Cancel</button>
+      <button type="submit" class="nhl-btn primary">${saveLabel}</button></div></form></div>`;
+    root.modal.classList.add('open');
+    return root.modal.querySelector('form');
+  }
+  const closeModal = () => { root.modal.classList.remove('open'); root.modal.innerHTML = ''; };
+  const namePicker = (selected, blocked = () => false) => `<div class="form-group"><span class="form-label">NAME</span><div class="boys-selector-grid">${SQUAD.map(b =>
+    `<button type="button" class="boy-pick-btn ${b.name === selected ? 'active' : ''}" data-wjc="name" data-boy="${b.name}" ${blocked(b.name) ? 'disabled style="opacity:.4"' : ''}>${b.name}</button>`).join('')}</div>
+    <input type="hidden" name="boy" value="${esc(selected || '')}"></div>`;
+
+  // Saving can take a second on a phone, so the button shows it and can't be tapped twice
+  function onSubmit(form, handler) {
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const button = form.querySelector('[type=submit]');
+      const label = button.textContent;
+      if (button.disabled) return;
+      button.disabled = true;
+      button.textContent = 'Saving…';
+      const problem = await handler(Object.fromEntries(new FormData(form)));
+      if (!problem) return closeModal();
+      form.querySelector('.wjc-error').textContent = problem;
+      button.disabled = false;
+      button.textContent = label;
+    });
+  }
+  // Asks before anything that takes something away
+  function ask(title, text, yes, job) {
+    onSubmit(openModal(title, `<p>${esc(text)}</p>`, yes), async () => ((await job()) ? '' : NOT_SAVED));
+  }
+  const NOT_SAVED = "That didn't save. Check your connection and try again.";
+
+  function cleanOdds(raw) {
+    const text = String(raw || '').replace(/[\s−–—]/g, c => (/\s/.test(c) ? '' : '-'));
+    if (!/^[+-]?\d+(\.\d+)?$/.test(text)) return null;
+    const n = Math.abs(parseFloat(text));
+    if (/^[+-]/.test(text) || n >= 50) return n >= 100 ? (/^[+-]/.test(text) ? text : `+${text}`) : null;
+    return n > 1 ? text : null;
+  }
+  const ODDS_HELP = 'Enter odds like -130, +125 or 2.40.';
+
+  function openPick(boy, gameNo) {
+    const d = day;
+    const taken = name => { const l = legOf(d, name); return !!l && legClosed(d, l); };
+    const old = boy && legOf(d, boy);
+    const chosen = d.games.find(g => g.no === Number(gameNo)) || (old && gameOfLeg(d, old));
+    const type = old?.bet_type || BET_TYPES[0];
+    const form = openModal(old ? `Change ${boy}'s pick` : 'Add a pick', `
+      ${namePicker(boy, taken)}
+      <div class="form-group"><label class="form-label" for="wjcGame">GAME</label><select id="wjcGame" name="game" class="nhl-select">
+        <option value="">Choose a game</option>${d.games.map(g => `<option value="${g.no}" ${g === chosen ? 'selected' : ''} ${gameClosed(d, g) ? 'disabled' : ''}>${esc(gameName(g))}, ${gameClosed(d, g) ? 'closed' : clockTime(g.start)}</option>`).join('')}</select></div>
+      <div class="form-group"><label class="form-label" for="wjcType">BET TYPE</label><select id="wjcType" name="type" class="nhl-select">
+        ${BET_TYPES.map(t => `<option ${t === type ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="form-group"><label class="form-label" for="wjcText">PICK</label>
+        <input id="wjcText" name="text" class="nhl-input" maxlength="120" autocomplete="off" placeholder="e.g. Czechia to win, or a player 3+ shots" value="${esc(old?.pick_text)}"></div>
+      <div class="form-group"><label class="form-label" for="wjcOdds">ODDS</label>
+        <input id="wjcOdds" name="odds" class="nhl-input" maxlength="8" autocomplete="off" placeholder="-130, +125 or 2.40" value="${esc(old?.odds)}"></div>
+      <div class="form-group"><label class="form-label" for="wjcChirp">CHIRP (OPTIONAL)</label>
+        <input id="wjcChirp" name="chirp" class="nhl-input" maxlength="120" autocomplete="off" value="${esc(old?.chirp)}"></div>`);
+    form.dataset.kind = 'pick';
+    form.dataset.editing = old ? 'yes' : '';
+
+    onSubmit(form, async v => {
+      const g = d.games.find(x => x.no === Number(v.game));
+      const odds = cleanOdds(v.odds);
+      if (!v.boy) return 'Choose a name.';
+      if (!g) return 'Choose a game.';
+      if (!v.text.trim()) return 'Enter the pick.';
+      if (!odds) return ODDS_HELP;
+      if (placedRow(d)) return 'The bet has been placed, so picks are locked.';
+      if (gameClosed(d, g)) return 'That game is closed. Choose another one.';
+      if (taken(v.boy)) return `${v.boy}'s pick is already locked.`;
+      const ok = await saveLeg({
+        week_date: d.date, user_name: v.boy, game_title: gameName(g), pick_text: v.text.trim(),
+        odds, bet_type: v.type, chirp: v.chirp.trim(), locked: true
+      });
+      if (!ok) return NOT_SAVED;
+      showToast(`${v.boy}'s pick is in`, 'check');
+    });
+  }
+
+  function openPlace() {
+    const d = day;
+    const count = legsOf(d).length;
+    const form = openModal('Mark bet as placed', `
+      <p class="wjc-sub">Do this after the bet is in at your sportsbook. It locks everyone's picks.${count < SQUAD.length ? ` <strong>Only ${count} of ${SQUAD.length} picks are in.</strong>` : ''}</p>
+      ${namePicker(d.placer)}
+      <div class="form-group"><label class="form-label" for="wjcStake">AMOUNT BET ($)</label>
+        <input id="wjcStake" name="stake" class="nhl-input" inputmode="decimal" autocomplete="off" value="${esc(d.stake ?? '')}"></div>
+      <div class="form-group"><label class="form-label" for="wjcSlipOdds">ODDS ON THE SLIP (OPTIONAL)</label>
+        <input id="wjcSlipOdds" name="odds" class="nhl-input" maxlength="9" autocomplete="off"></div>
+      <div class="form-group"><label class="form-label" for="wjcPayout">PAYOUT ON THE SLIP (OPTIONAL, $)</label>
+        <input id="wjcPayout" name="payout" class="nhl-input" inputmode="decimal" autocomplete="off"></div>`);
+    const money = s => { const t = String(s).replace(/[$,\s]/g, ''); return /^\d+(\.\d{1,2})?$/.test(t) && Number(t) > 0 ? Number(t) : null; };
+    onSubmit(form, async v => {
+      const stake = money(v.stake);
+      const odds = v.odds.trim() ? cleanOdds(v.odds.replace(/,/g, '')) : '--';
+      const payout = v.payout.trim() ? money(v.payout) : 0;
+      if (!v.boy) return 'Choose who placed it.';
+      if (!stake) return 'Enter the amount bet, like 30.';
+      if (!odds) return ODDS_HELP;
+      if (payout === null) return 'Enter the payout as dollars, like 250.00.';
+      const ok = await saveInfo(`wjc-${d.date}`, d.date, { event: 'World Juniors' },
+        { bettor_name: v.boy, status: 'placed', stake, total_odds: odds, potential_payout: payout });
+      if (!ok) return NOT_SAVED;
+      showToast('Bet marked as placed', 'check');
+    });
+  }
+
+  // ---------------------------------------------------------------- copy text
+  function copyText(text, done) {
+    const failed = () => showToast("Couldn't copy on this phone", 'alert');
+    if (!navigator.clipboard) return failed();
+    navigator.clipboard.writeText(text).then(() => showToast(done, 'check'), failed);
+  }
+  const APP_LINK = 'https://mukpostproduction-debug.github.io/friday-puck-parlay/';
+  function copySlip() {
+    const legs = legsOf(day);
+    if (!legs.length) return showToast('No picks to copy yet', 'alert');
+    copyText([`BET THE SHOW: World Juniors, ${day.short}`, `${legs.length} of ${SQUAD.length} picks in`, '',
+      ...legs.map((l, i) => `${i + 1}. ${l.user_name}: ${l.pick_text} (${l.game_title}, ${l.bet_type}, ${formatOddsAmericanDisplay(l.odds)})`),
+      '', `Odds multiplied together: ${calculateParlayTotals(legs, 5).american}`, APP_LINK].join('\n'), 'Bet slip copied');
+  }
+  function copyReminder() {
+    const missing = SQUAD.filter(b => !legOf(day, b.name)).map(b => b.name);
+    const when = day.lockAt ? `Picks lock at ${clockTime(day.lockAt)}.` : `First game is ${clockTime(day.games[0].start)}.`;
+    copyText(missing.length
+      ? `World Juniors, ${day.short}: still need picks from ${missing.join(', ')}. ${when} ${APP_LINK}`
+      : `World Juniors, ${day.short}: all ${SQUAD.length} picks are in. ${APP_LINK}`, 'Reminder copied');
+  }
+
+  // ---------------------------------------------------------------- taps
+  async function report(saved) { if (!(await saved)) { showToast(NOT_SAVED, 'alert'); load(); } }
+
+  // Two quick taps must both count, so each change waits for the one before it
+  let queue = Promise.resolve();
+  const inTurn = job => { queue = queue.then(job).catch(e => console.error(e)); };
+
+  function changeGame(no, edit) {
+    const d = W.days.find(x => x.games.some(g => g.no === no));
+    const g = d.games.find(x => x.no === no);
+    inTurn(() => {
+      const { a, b, status, ot } = scoreOf(g);
+      return report(saveInfo(`wjc-game-${no}`, d.date, { a, b, status, ot, ...edit({ a, b, status, ot }) }));
+    });
+  }
+  function changeGrade(name, edit) {
+    const d = day;
+    inTurn(() => {
+      const leg = legOf(d, name);
+      if (!leg) return;
+      const before = gradeOf(d, leg);
+      return report(saveInfo(`wjc-pick-${d.date}-${name}`, d.date, { ...before, ...edit(before, targetOf(leg)), pick: pickKey(leg) }));
+    });
+  }
+
+  const actions = {
+    tab: el => {
+      view = el.dataset.id;
+      if (view === 'nhl') switchView('statsView', false);
+      window.scrollTo(0, 0);
+      render();
+    },
+    day: el => { day = W.days.find(d => d.date === el.dataset.id); editingGame = null; render(); },
+    reload: () => load(),
+    pick: el => openPick(el.dataset.boy, el.dataset.game),
+    remove: el => {
+      const name = el.dataset.boy, d = day;
+      const leg = legOf(d, name);
+      if (!leg || legClosed(d, leg)) return;
+      ask('Remove pick', `Remove ${name}'s pick: ${leg.pick_text}?`, 'Remove', () => removeLeg(d.date, name));
+    },
+    place: () => openPlace(),
+    unplace: () => {
+      const d = day, row = placedRow(d);
+      if (!row) return;
+      const { bettor_name, stake, total_odds, potential_payout } = row;
+      ask('Undo "bet placed"', "This doesn't cancel the bet at your sportsbook. Picks open again for games that haven't started.", 'Undo', () =>
+        saveInfo(`wjc-${d.date}`, d.date, { event: 'World Juniors' }, { bettor_name, stake, total_odds, potential_payout, status: 'building' }));
+    },
+    copy: copySlip,
+    chirp: copyReminder,
+    close: closeModal,
+    name: el => {
+      const form = el.closest('form');
+      if (form.dataset.kind === 'pick' && (form.dataset.editing || legOf(day, el.dataset.boy))) return openPick(el.dataset.boy);
+      form.elements.boy.value = el.dataset.boy;
+      form.querySelectorAll('.boy-pick-btn').forEach(b => b.classList.toggle('active', b === el));
+    },
+    'edit-game': el => { editingGame = Number(el.dataset.game) || null; render(); },
+    status: el => changeGame(Number(el.dataset.game), () => ({ status: el.dataset.id })),
+    ot: el => changeGame(Number(el.dataset.game), s => ({ ot: !s.ot })),
+    score: el => changeGame(Number(el.dataset.game), s => ({ [el.dataset.side]: Math.max(0, (s[el.dataset.side] || 0) + Number(el.dataset.by)) })),
+    // Reaching the number is a hit. Falling short is never marked a miss for you.
+    count: el => changeGrade(el.dataset.boy, (g, target) => {
+      const count = Math.max(0, g.count + Number(el.dataset.by));
+      const crossed = (g.count >= target) !== (count >= target);
+      return { count, result: crossed ? (count >= target ? 'hit' : 'pending') : g.result };
+    }),
+    grade: el => changeGrade(el.dataset.boy, g => ({ result: g.result === el.dataset.id ? 'pending' : el.dataset.id })),
+    'clear-test': () => {
+      if (W.isLive) return;
+      ask('Clear test picks', 'Clear all the test picks on this phone?', 'Clear', async () => {
+        rows = { legs: {}, info: {} };
+        writeCache();
+        render();
+        return true;
+      });
+    }
+  };
+
+  // For a live feed: scores by game number, { 5: { a: 1, b: 2, status: 'live', clock: '2nd 10:41' } }
+  W.setLiveScores = scores => {
+    feed = Object.fromEntries(Object.entries(scores || {}).filter(([no]) => allGames.some(g => g.no === Number(no))));
+    render();
+  };
+
+  // ---------------------------------------------------------------- start
+  document.addEventListener('DOMContentLoaded', () => {
+    buildShell();
+    readCache();
+    document.addEventListener('click', e => {
+      const el = e.target.closest('[data-wjc]');
+      if (el && !el.disabled) actions[el.dataset.wjc]?.(el);
+    });
+    root.modal.addEventListener('mousedown', e => { if (e.target === root.modal) closeModal(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+    render();
+
+    let soon;
+    const loadSoon = () => { clearTimeout(soon); soon = setTimeout(load, 300); };
+    if (W.isLive) {
+      load();
+      state.supabase?.channel('public:bts_wjc2027')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'parlay_legs' }, loadSoon)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'friday_parlays' }, loadSoon)
+        .subscribe();
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
+    }
+    // Keeps countdowns and closing times right, and catches anything the live link missed
+    setInterval(() => {
+      if (now() >= Date.parse(W.endsAt)) return location.reload();
+      if (W.isLive && document.visibilityState === 'visible') load(); else render();
+    }, 30000);
+  });
+})();
