@@ -129,6 +129,22 @@ export function nextWait(W, now) {
   return (busy ? 15 : 60) * MINUTE;
 }
 
+/** Starts the run that carries on after this one. The schedule in odds.yml is the backup. */
+async function startNext() {
+  const { GITHUB_TOKEN: token, GITHUB_REPOSITORY: repo } = process.env;
+  if (!token || !repo) return;
+  for (let tries = 0; tries < 3; tries++) {
+    try {
+      const r = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/odds.yml/dispatches`, {
+        method: 'POST', headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json' }, body: JSON.stringify({ ref: 'main' })
+      });
+      if (r.ok) return console.log('::notice::Started the next run.');
+      console.log(`::error::Could not start the next run: ${r.status}`);
+    } catch { console.log('::error::Could not start the next run: no answer'); }
+    await new Promise(done => setTimeout(done, 20000));
+  }
+}
+
 async function main() {
   const key = process.env.ODDSPAPI_KEY?.trim();
   if (!key) return console.log(`::warning::No ODDSPAPI_KEY secret found, so there is nothing to do.${process.env.IS_VARIABLE === 'true' ? ' There is a variable with that name. It must be a secret.' : ''}`);
@@ -203,13 +219,14 @@ async function main() {
   // GitHub can start scheduled runs late or not at all, so a run stays and keeps looking for as long as it may.
   // Only one run looks at a time: a scheduled one leaves if another is already at it, and any other takes over.
   const me = process.env.GITHUB_RUN_ID || String(Date.now());
-  const stillMine = async () => (await readRow(STATE_ID)).runner === me;
+  // GitHub's run numbers only go up, so only a higher one is newer. A lower one is an old run's last save: carry on.
+  const stillMine = async () => !(Number((await readRow(STATE_ID)).runner) > Number(me));
   const save = () => writeRow(STATE_ID, { ...state, beat: new Date().toISOString() });
   if (process.env.STARTED_BY === 'schedule' && Date.now() - (Date.parse(state.beat) || 0) < 5 * MINUTE) return console.log('Another run is already looking.');
   state.runner = me;
   await save();
   const leaveAt = Date.now() + Number(process.env.STAY_MINUTES || 0) * MINUTE;
-  let lookNow = process.env.STARTED_BY !== 'schedule';
+  let lookNow = !['schedule', 'workflow_dispatch'].includes(process.env.STARTED_BY);
   for (;;) {
     let failed;
     try {
@@ -226,7 +243,12 @@ async function main() {
     } catch (e) { failed = e; } // the database didn't answer: try again in a minute
     if (failed) console.log(`::error::${failed.message}`);
     const over = games.every(g => Date.parse(g.start) < Date.now());
-    if (over || state.requests >= MAX_REQUESTS || Date.now() + MINUTE > leaveAt) { if (failed) process.exitCode = 1; return; }
+    const done = over || state.requests >= MAX_REQUESTS;
+    if (done || Date.now() + MINUTE > leaveAt) {
+      if (!done && SHOW_IN_APP) await startNext();
+      if (failed) process.exitCode = 1;
+      return;
+    }
     await new Promise(done => setTimeout(done, MINUTE));
   }
 }
