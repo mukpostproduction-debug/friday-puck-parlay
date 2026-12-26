@@ -149,6 +149,8 @@ async function main() {
     });
     if (!r.ok) throw new Error(`Could not save ${id}: ${r.status}`);
   };
+  // Turning it off also takes away what is already on people's phones
+  if (!SHOW_IN_APP && Object.keys((await readRow('wjc-odds')).games || {}).length) await writeRow('wjc-odds', { source: BOOK_NAME, updatedAt: new Date().toISOString(), games: {} });
   const state = { requests: 0, ...(await readRow(STATE_ID)) };
   for (const old of ['raw', 'surveyed', 'everyApp', 'lookAgain', 'book']) delete state[old];
   const get = async (path, params) => {
@@ -191,8 +193,9 @@ async function main() {
       }
       state.odds = result; // every game, for comparing with the app's site before adding it to CHECKED
       state.report.odds = Object.keys(result).map(Number);
-      const shown = Object.fromEntries(Object.entries(result).filter(([no]) => CHECKED.includes(Number(no)))
-        .map(([no, { winner60, ...compared }]) => [no, compared])); // the 60-minute winner odds weren't compared
+      // Only the kinds of bet that were compared: no 60-minute winner, and no 60-minute puckline or total standing in
+      const compared = game => Object.fromEntries(Object.entries(game).filter(([kind, bet]) => kind !== 'winner60' && !bet.note));
+      const shown = Object.fromEntries(Object.entries(result).filter(([no]) => CHECKED.includes(Number(no))).map(([no, game]) => [no, compared(game)]));
       state.report.shown = Object.keys(shown).map(Number);
       if (SHOW_IN_APP) await writeRow('wjc-odds', { source: BOOK_NAME, updatedAt: new Date().toISOString(), games: shown });
     }
