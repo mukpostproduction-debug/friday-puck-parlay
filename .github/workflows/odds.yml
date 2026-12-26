@@ -1,0 +1,23 @@
+# World Juniors week only: gets betting odds and saves them where the app can read them.
+# Needs one repository secret, ODDSPAPI_KEY. Without it, this does nothing.
+name: World Juniors odds
+on:
+  schedule:
+    - cron: '7 * 26-29 12 *'
+  push:
+    branches: [main]
+    paths: [scripts/update-odds.mjs, .github/workflows/odds.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: odds
+jobs:
+  odds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/update-odds.mjs
+        env:
+          ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
