@@ -221,6 +221,53 @@
     return [d && `${d}d`, h && `${h}h`, !d && m && `${m}m`].filter(Boolean).join(' ');
   }
 
+  // ---------------------------------------------------------------- live odds
+  // Real odds come from the shared row "wjc-odds", or from W.setLiveOdds. The app never works out odds itself. Shape:
+  // { source: 'PlayNow', updatedAt: ISO time, games: { 5: {
+  //   winner: { odds: { LAT: '+900', CZE: '-2000' } }, winner60: { odds: { LAT, CZE, tie } },
+  //   spread: { line: { LAT: 3.5, CZE: -3.5 }, odds: { LAT, CZE }, note: '60 min' }, total: { line: 6.5, odds: { over, under }, note } } } }
+  let oddsFeed = null;
+  const MARKETS = { 'Winner (with OT)': 'winner', 'Winner (60 min only)': 'winner60', Puckline: 'spread', 'Total Goals': 'total' };
+  const ODDS_MAX_AGE = 6 * 3600000; // older than this is not shown at all
+  function oddsNow() {
+    const data = oddsFeed || readInfo('wjc-odds');
+    const age = now() - Date.parse(data.updatedAt);
+    return data.source && data.games && age < ODDS_MAX_AGE && age > -300000 ? data : null;
+  }
+  const oddsFrom = data => `${esc(data.source)}, ${clockTime(data.updatedAt)}`;
+
+  // What can be tapped for a game and bet type. odds is null when there are none.
+  function optionsFor(g, type) {
+    const kind = MARKETS[type];
+    if (!kind) return [];
+    const market = oddsNow()?.games?.[g.no]?.[kind];
+    const priced = side => cleanOdds(market?.odds?.[side]);
+    const note = market?.note ? ` (${market.note})` : '';
+    const signed = n => (n > 0 ? `+${n}` : `${n}`);
+    const lineOf = v => (v === null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+    let list;
+    if (kind === 'winner') list = [g.a, g.b].map(c => [`${W.teams[c]} to win`, priced(c)]);
+    else if (kind === 'winner60') list = [...[g.a, g.b].map(c => [`${W.teams[c]} to win in 60 min`, priced(c)]), ['Tied after 60 min', priced('tie')]];
+    else if (kind === 'spread') {
+      list = [g.a, g.b].map(c => [c, lineOf(market?.line?.[c])]).filter(([, n]) => n !== null)
+        .map(([c, n]) => [`${W.teams[c]} ${signed(n)}${note}`, priced(c)]);
+    } else {
+      const n = lineOf(market?.line);
+      list = n === null ? [] : [['Over', 'over'], ['Under', 'under']].map(([word, side]) => [`${word} ${n} goals${note}`, priced(side)]);
+    }
+    return list.map(([text, odds]) => ({ text, odds })).filter(o => o.odds || kind.startsWith('winner'));
+  }
+
+  // Current odds beside a pick, until its bet is placed or its game starts
+  function liveOddsHtml(leg) {
+    const g = gameOfLeg(day, leg), data = oddsNow();
+    if (!g || !data || !MARKETS[leg.bet_type] || ticketOf(day, leg)?.placed || now() >= Date.parse(g.start)) return '';
+    const current = optionsFor(g, leg.bet_type).find(o => o.text === leg.pick_text)?.odds;
+    return `<p class="wjc-sub wjc-now">${current
+      ? `Now <strong>${esc(formatOddsAmericanDisplay(current))}</strong> (${oddsFrom(data)})`
+      : 'No live odds for this pick right now.'}</p>`;
+  }
+
   // ---------------------------------------------------------------- screens
   const root = {};
 
@@ -405,7 +452,8 @@
       <div class="leg-pick-box"><div class="wjc-text"><div class="matchup-tag">${ticketTag(leg)}${esc(leg.game_title)} • ${esc(leg.bet_type)}</div>
         <div class="pick-headline">${esc(leg.pick_text)}</div></div>
         <div class="odds-pill-box"><div class="odds-num">${esc(formatOddsAmericanDisplay(leg.odds))}</div>
-        <div class="odds-dec-sub">${americanToDecimal(leg.odds).toFixed(2)}x</div></div></div>
+        <div class="odds-dec-sub">when picked</div></div></div>
+      ${liveOddsHtml(leg)}
       ${leg.chirp ? `<div class="leg-chirp-row wjc-text"><span>"${esc(leg.chirp)}"</span></div>` : ''}
       ${closed ? '' : `<div class="wjc-btns" style="margin-top:10px">
         <button class="wjc-small" data-wjc="pick" data-boy="${boy.name}">Change</button>
@@ -444,7 +492,7 @@
     const totals = calculateParlayTotals(legs, stake || 5);
     const slipPayout = placed && Number(placed.potential_payout);
     const slipOdds = placed && placed.total_odds !== '--' && placed.total_odds;
-    const payout = slipPayout || totals.payout;
+    const payout = slipPayout || (slipOdds && stake ? stake * americanToDecimal(slipOdds) : totals.payout);
     return `
       <section class="sportsbook-ticket b365-card">
         <div class="ticket-top"><div class="ticket-brand-row"><span class="ticket-logo">${name ? name.toUpperCase() : 'WORLD JUNIORS TICKET'}</span>
@@ -608,7 +656,8 @@
         <p class="wjc-sub" id="wjcGameHint" role="status"></p></div>
       <div class="form-group"><label class="form-label" for="wjcType">BET TYPE</label><select id="wjcType" name="type" class="nhl-select">
         ${BET_TYPES.map(t => `<option ${t === type ? 'selected' : ''}>${t}</option>`).join('')}</select>
-        <p class="wjc-sub" id="wjcTypeHint" role="status"></p></div>
+        <p class="wjc-sub" id="wjcTypeHint" role="status"></p>
+        <div class="wjc-options" role="group" aria-label="Tap a pick"></div><p class="wjc-sub" id="wjcOddsHint" role="status"></p></div>
       <div class="form-group"><label class="form-label" for="wjcText">PICK</label>
         <input id="wjcText" name="text" class="nhl-input" maxlength="120" autocomplete="off" placeholder="e.g. Czechia to win, or a player 3+ shots" value="${esc(old?.pick_text)}"></div>
       <div class="form-group"><label class="form-label" for="wjcOdds">ODDS</label>
@@ -627,8 +676,36 @@
       form.querySelector('#wjcTypeHint').textContent = form.elements.type.value === 'Player Prop'
         ? 'Only pick a player if the betting app offers it. FanDuel only had game bets for Sunday when we checked.' : '';
     };
-    form.addEventListener('change', hints);
+    const { text: textBox, odds: oddsBox } = form.elements;
+    // The tapped pick, so it can be cleared when the game or bet type changes
+    let filled = old && chosen && optionsFor(chosen, type).some(o => o.text === old.pick_text) ? { text: old.pick_text } : null;
+    const showOptions = () => {
+      const g = d.games.find(x => x.no === Number(form.elements.game.value));
+      const type = form.elements.type.value;
+      const list = g ? optionsFor(g, type) : [], data = oddsNow();
+      form.querySelector('.wjc-options').innerHTML = list.map(o => `<button type="button" class="wjc-small ${o.text === textBox.value ? 'on' : ''}"
+        data-wjc="option" data-text="${esc(o.text)}" data-odds="${esc(o.odds)}"><span>${esc(o.text)}</span><b>${o.odds ? esc(formatOddsAmericanDisplay(o.odds)) : ''}</b></button>`).join('');
+      form.querySelector('#wjcOddsHint').innerHTML = !g || !MARKETS[type] ? ''
+        : list.some(o => o.odds) ? `Odds from ${oddsFrom(data)}. Your betting app may differ.`
+          : 'No live odds for this right now. Type the odds from your betting app.';
+    };
+    form.addEventListener('option', e => {
+      filled = e.detail;
+      textBox.value = filled.text;
+      oddsBox.value = filled.odds;
+      showOptions();
+    });
+    form.addEventListener('change', e => {
+      if (['game', 'type'].includes(e.target.name) && filled && textBox.value === filled.text) {
+        textBox.value = '';
+        oddsBox.value = '';
+        filled = null;
+      }
+      hints();
+      showOptions();
+    });
     hints();
+    showOptions();
 
     onSubmit(form, async v => {
       const g = d.games.find(x => x.no === Number(v.game));
@@ -797,6 +874,7 @@
       form.elements.boy.value = el.dataset.boy;
       form.querySelectorAll('.boy-pick-btn').forEach(b => b.classList.toggle('active', b === el));
     },
+    option: el => el.closest('form').dispatchEvent(new CustomEvent('option', { detail: { text: el.dataset.text, odds: el.dataset.odds } })),
     'edit-game': el => { editingGame = Number(el.dataset.game) || null; render(); },
     status: el => changeGame(Number(el.dataset.game), () => ({ status: el.dataset.id })),
     ot: el => changeGame(Number(el.dataset.game), s => ({ ot: !s.ot })),
@@ -824,6 +902,9 @@
     feed = Object.fromEntries(Object.entries(scores || {}).filter(([no]) => allGames.some(g => g.no === Number(no))));
     render();
   };
+
+  // For a live odds source the page can read itself. Same shape as the shared row above.
+  W.setLiveOdds = data => { oddsFeed = data || null; render(); };
 
   // ---------------------------------------------------------------- start
   // On window, like app.js: its handler connects the database and must run before this one

@@ -51,3 +51,7 @@ html.wjc-week.wjc-show-nhl .wjc-ribbon { display: none !important; }
 #wjcMain [hidden] { display: none; }
 .wjc-area { border-top: 1px solid var(--border-medium); }
 .wjc-area summary { min-height: 44px; padding: 10px 0; font-weight: 800; cursor: pointer; }
+.wjc-options { display: grid; gap: 8px; margin-top: 8px; }
+.wjc-options:empty { display: none; }
+.wjc-options button { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; font-size: .95rem; }
+.wjc-now { margin-top: 8px; }
