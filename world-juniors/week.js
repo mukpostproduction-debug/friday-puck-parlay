@@ -129,7 +129,49 @@
   const legOf = (d, name) => rows.legs[`${d.date}|${name}`];
   const legsOf = d => SQUAD.map(b => legOf(d, b.name)).filter(Boolean);
   const gameOfLeg = (d, leg) => d.games.find(g => gameName(g) === leg.game_title);
-  const placedRow = d => (rows.info[`wjc-${d.date}`]?.status === 'placed' ? rows.info[`wjc-${d.date}`] : null);
+  const placedInfo = id => (rows.info[id]?.status === 'placed' ? rows.info[id] : null);
+  const dollars = n => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
+
+  // Shares picks over two tickets so that no game is on the same ticket twice. Tickets already placed keep
+  // their picks. `clash` lists games with too many picks to fit.
+  function shareOut(d, legs, placed) {
+    const sides = [0, 1].map(i => (placed[i] ? legs.filter(l => (readInfo(placed[i].id).names || []).includes(l.user_name)) : []));
+    const free = legs.filter(l => !sides[0].includes(l) && !sides[1].includes(l));
+    const open = [0, 1].filter(i => !placed[i]);
+    const has = (i, l) => sides[i].some(x => x.game_title === l.game_title);
+    const clash = new Set();
+    const put = l => {
+      const fits = open.filter(i => !has(i, l));
+      if (!fits.length) clash.add(gameOfLeg(d, l));
+      const from = fits.length ? fits : open;
+      if (from.length) sides[from.length > 1 && sides[1].length < sides[0].length ? 1 : from[0]].push(l);
+    };
+    // Shared games first, so the rest can even the two tickets out
+    const shared = l => free.some(x => x !== l && x.game_title === l.game_title);
+    free.filter(shared).sort((a, b) => a.game_title.localeCompare(b.game_title)).forEach(put);
+    free.filter(l => !shared(l)).forEach(put);
+    const inOrder = side => SQUAD.flatMap(b => side.filter(l => l.user_name === b.name));
+    return { sides: sides.map(inOrder), clash: [...clash].filter(Boolean) };
+  }
+
+  // A day is one ticket, or two half-price ones when a betting app refuses picks that share a game
+  const splitIds = d => [`wjc-${d.date}-1`, `wjc-${d.date}-2`];
+  function isSplit(d) {
+    if (placedInfo(`wjc-${d.date}`)) return false;
+    return splitIds(d).some(placedInfo) || (readInfo(`wjc-split-${d.date}`).tickets || d.tickets) === 2;
+  }
+  function ticketsOf(d) {
+    if (!isSplit(d)) {
+      const id = `wjc-${d.date}`;
+      return [{ id, name: '', legs: legsOf(d), placed: placedInfo(id), stake: d.stake }];
+    }
+    const placed = splitIds(d).map(placedInfo);
+    const { sides } = shareOut(d, legsOf(d), placed);
+    return splitIds(d).map((id, i) => ({ id, name: `Ticket ${i + 1}`, legs: sides[i], placed: placed[i], stake: d.stake && d.stake / 2 }));
+  }
+  const ticketOf = (d, leg) => ticketsOf(d).find(t => t.legs.some(l => l.user_name === leg.user_name));
+  const allPlaced = d => ticketsOf(d).every(t => t.placed);
+  const clashOf = (d, legs = legsOf(d)) => shareOut(d, legs, isSplit(d) ? splitIds(d).map(placedInfo) : []).clash;
 
   function gameClosed(d, g) {
     return now() >= Date.parse(g.start) || (!!d.lockAt && now() >= Date.parse(d.lockAt));
@@ -137,7 +179,7 @@
   const dayClosed = d => d.games.every(g => gameClosed(d, g));
   function legClosed(d, leg) {
     const g = gameOfLeg(d, leg);
-    return !!placedRow(d) || (g ? gameClosed(d, g) : dayClosed(d));
+    return !!ticketOf(d, leg)?.placed || (g ? gameClosed(d, g) : dayClosed(d));
   }
 
   // Scores: a live feed wins when there is one, otherwise what the guys typed in
@@ -166,8 +208,8 @@
       ? { count: saved.count || 0, result: saved.result || 'pending' }
       : { count: 0, result: 'pending' };
   }
-  function ticketResult(d) {
-    const results = legsOf(d).map(l => gradeOf(d, l).result);
+  function ticketResult(d, ticket) {
+    const results = ticket.legs.map(l => gradeOf(d, l).result);
     if (results.includes('miss')) return 'miss';
     return results.length && results.every(r => r !== 'pending') && results.includes('hit') ? 'hit' : 'pending';
   }
@@ -289,22 +331,27 @@
 
   function picksHtml() {
     const legs = legsOf(day);
-    const placed = placedRow(day);
+    const tickets = ticketsOf(day);
+    const split = tickets.length > 1;
+    const done = tickets.every(t => t.placed);
+    const placers = [...new Set(tickets.filter(t => t.placed).map(t => t.placed.bettor_name))].join(' and ');
     const first = Math.min(...day.games.map(g => Date.parse(g.start)));
     const TBC = 'To be confirmed';
-    const stake = placed ? Number(placed.stake) : day.stake;
+    const each = day.stake && ` ($${(day.stake / SQUAD.length).toFixed(2)} each)`;
+    const amount = done ? tickets.map(t => `$${Number(t.placed.stake).toFixed(2)}`).join(' + ')
+      : day.stake ? (split ? `2 x $${(day.stake / 2).toFixed(2)}` : `$${day.stake.toFixed(2)}`) + each : TBC;
     const deadline = day.lockAt ? `${torontoTime(day.lockAt)}<br>${bcTime(day.lockAt)}` : TBC;
     const cutoff = day.lockAt ? Date.parse(day.lockAt) : first;
 
     return `
       <section class="bettor-banner b365-card"><div class="wjc-pad">
-        <h2 class="wjc-h">${esc(day.label)}'s World Juniors ticket</h2>
+        <h2 class="wjc-h">${esc(day.label)}'s World Juniors ${split ? 'tickets' : 'ticket'}</h2>
         <p class="wjc-sub">${now() < cutoff
           ? `${untilText(cutoff)} until ${day.lockAt ? 'picks lock' : 'the first game'}`
           : (dayClosed(day) ? 'Picks are closed' : 'Games are under way')}</p>
         <dl class="wjc-facts">
-          <div><dt>${placed ? 'Placed by' : 'Placing the bet'}</dt><dd>${esc(placed ? placed.bettor_name : day.placer || TBC)}</dd></div>
-          <div><dt>${placed ? 'Amount bet' : 'Ticket amount'}</dt><dd>${stake ? `$${stake.toFixed(2)}${placed ? '' : ` ($${(stake / SQUAD.length).toFixed(2)} each)`}` : TBC}</dd></div>
+          <div><dt>${done ? 'Placed by' : 'Placing the bet'}</dt><dd>${esc(done ? placers : day.placer || TBC)}</dd></div>
+          <div><dt>${done ? 'Amount bet' : split ? 'Two tickets' : 'Ticket amount'}</dt><dd>${amount}</dd></div>
           <div><dt>Picks lock</dt><dd>${deadline}</dd></div>
         </dl>
         ${day.lockAt ? `<p class="wjc-sub" style="margin-top:8px">Picks lock at the same moment for everyone: ${lockTimes(day.lockAt)}.</p>`
@@ -317,13 +364,14 @@
         </div>
       </div></section>
       <section class="legs-list" aria-label="Picks">${SQUAD.map(cardHtml).join('')}</section>
-      ${placed ? '' : sharedGamesHtml(legs)}
-      ${ticketHtml(legs, placed, stake)}
+      ${done ? '' : sharedGamesHtml(legs)}
+      ${tickets.map(ticketHtml).join('')}
+      ${tickets.some(t => t.placed) ? '' : splitHtml(split)}
       <section class="b365-card wjc-pad"><h2 class="wjc-h">${esc(day.label)}'s games</h2>
         ${day.games.map(g => `<div class="wjc-pick wjc-row">
           <div class="wjc-teams">${teamLines(g)}</div>
           <div class="wjc-sub">${torontoTime(g.start)}<br>${bcTime(g.start)}<br>${esc(g.venue)}</div>
-          ${gameClosed(day, g) || placed ? '<span class="wjc-status">Closed</span>'
+          ${gameClosed(day, g) || done ? '<span class="wjc-status">Closed</span>'
             : `<button class="wjc-small" data-wjc="pick" data-game="${g.no}">Pick this game</button>`}
         </div>`).join('')}
       </section>
@@ -344,7 +392,7 @@
     const top = tag => `<div class="leg-card-top"><div class="boy-info-group"><div class="boy-jersey">${boy.initials}</div>
       <span class="boy-name-text">${boy.name}</span></div>${tag}</div>`;
     if (!leg) {
-      const closed = dayClosed(day) || placedRow(day);
+      const closed = dayClosed(day) || allPlaced(day);
       return `<div class="leg-card-nhl empty">${top(`<span class="leg-status-tag waiting">${closed ? 'NO PICK' : 'WAITING'}</span>`)}
         ${closed ? '' : `<div class="empty-action-row"><span class="empty-state-text">No ${esc(day.label)} pick yet.</span>
           <button class="lock-in-leg-btn" data-wjc="pick" data-boy="${boy.name}">+ Add pick</button></div>`}</div>`;
@@ -354,7 +402,7 @@
     return `<div class="leg-card-nhl locked">
       ${top(grade === 'pending' ? `<span class="leg-status-tag locked">${closed ? 'LOCKED' : 'PICK IN'}</span>`
         : `<span class="wjc-status ${grade}">${RESULT_WORD[grade]}</span>`)}
-      <div class="leg-pick-box"><div class="wjc-text"><div class="matchup-tag">${esc(leg.game_title)} • ${esc(leg.bet_type)}</div>
+      <div class="leg-pick-box"><div class="wjc-text"><div class="matchup-tag">${ticketTag(leg)}${esc(leg.game_title)} • ${esc(leg.bet_type)}</div>
         <div class="pick-headline">${esc(leg.pick_text)}</div></div>
         <div class="odds-pill-box"><div class="odds-num">${esc(formatOddsAmericanDisplay(leg.odds))}</div>
         <div class="odds-dec-sub">${americanToDecimal(leg.odds).toFixed(2)}x</div></div></div>
@@ -365,26 +413,44 @@
     </div>`;
   }
 
+  const ticketTag = leg => { const name = ticketOf(day, leg)?.name; return name ? `${name} • ` : ''; };
+
   // Betting apps don't always let two picks from one game go in the same parlay
   function sharedGamesHtml(legs) {
     const shared = day.games.map(g => [g, legs.filter(l => gameOfLeg(day, l) === g)]).filter(([, on]) => on.length > 1);
-    if (!shared.length) return '';
-    return `<section class="b365-card wjc-pad wjc-shared"><h2 class="wjc-h">Picks on the same game</h2>
+    const clash = clashOf(day);
+    if (isSplit(day) ? !clash.length : !shared.length) return '';
+    const crowded = clash.map(g => esc(gameName(g))).join(' and ');
+    return `<section class="b365-card wjc-pad wjc-shared"><h2 class="wjc-h">${isSplit(day) ? 'Too many picks on one game' : 'Picks on the same game'}</h2>
       ${shared.map(([g, on]) => `<p>${esc(gameName(g))}: ${on.map(l => esc(l.user_name)).join(', ')}</p>`).join('')}
-      <p class="wjc-sub">Many betting apps won't combine these in one parlay. ${esc(day.placer || 'Whoever places the bet')} should check the app before picks lock.</p></section>`;
+      <p class="wjc-sub">${isSplit(day) ? `These can't go on two tickets without repeating ${crowded}. Someone needs to change their pick before picks lock.`
+        : `Many betting apps won't combine these in one parlay. ${esc(day.placer || 'Whoever places the bet')} should check the app before picks lock.${clash.length
+          ? ` <strong>${crowded} has more than two picks, so this bet can't be split into two tickets either.</strong>` : ''}`}</p></section>`;
   }
 
-  function ticketHtml(legs, placed, stake) {
+  function splitHtml(split) {
+    const half = day.stake ? ` ${dollars(day.stake / 2)}` : '';
+    const stuck = !split && clashOf(day).length;
+    return `<section class="b365-card wjc-pad"><h2 class="wjc-h">${split ? 'Betting on two tickets' : 'App refuses the parlay?'}</h2>
+      <p class="wjc-sub">${split ? 'No game is on the same ticket twice. Each ticket wins or loses on its own.'
+        : stuck ? "It can't be split while a game has more than two picks." : `Split the picks over two${half} tickets, with no game on the same ticket twice.`}</p>
+      <button class="wjc-small" style="margin-top:10px;width:100%" data-wjc="split" ${stuck ? 'disabled' : ''}>${split
+        ? `Go back to one${day.stake ? ` ${dollars(day.stake)}` : ''} ticket` : `Split into two${half} tickets`}</button></section>`;
+  }
+
+  function ticketHtml(ticket) {
+    const { legs, placed, name } = ticket;
+    const stake = placed ? Number(placed.stake) : ticket.stake;
     const totals = calculateParlayTotals(legs, stake || 5);
     const slipPayout = placed && Number(placed.potential_payout);
     const slipOdds = placed && placed.total_odds !== '--' && placed.total_odds;
     const payout = slipPayout || totals.payout;
     return `
       <section class="sportsbook-ticket b365-card">
-        <div class="ticket-top"><div class="ticket-brand-row"><span class="ticket-logo">WORLD JUNIORS TICKET</span>
-          <span class="ticket-badge ${placed ? 'ready' : ''}">${placed ? 'BET PLACED' : `${legs.length}/${SQUAD.length} PICKS`}</span></div>
+        <div class="ticket-top"><div class="ticket-brand-row"><span class="ticket-logo">WORLD JUNIORS ${name ? name.toUpperCase() : 'TICKET'}</span>
+          <span class="ticket-badge ${placed ? 'ready' : ''}">${placed ? 'BET PLACED' : name ? `${legs.length} ${legs.length === 1 ? 'PICK' : 'PICKS'}` : `${legs.length}/${SQUAD.length} PICKS`}</span></div>
           <div class="ticket-date-line">${esc(day.short)}, 2026</div></div>
-        <div class="ticket-legs-box">${SQUAD.map(b => {
+        <div class="ticket-legs-box">${name && !legs.length ? '<div class="ticket-leg-row">No picks yet</div>' : ''}${SQUAD.filter(b => !name || legs.some(l => l.user_name === b.name)).map(b => {
           const l = legOf(day, b.name);
           return `<div class="ticket-leg-row" ${l ? '' : 'style="opacity:.6"'}><span class="t-boy-name">${b.name}</span>
             <span class="t-pick-desc">${l ? esc(l.pick_text) : 'No pick yet'}</span><span class="t-odds">${l ? esc(formatOddsAmericanDisplay(l.odds)) : '--'}</span></div>`;
@@ -392,27 +458,33 @@
         <div class="ticket-math-section">
           <div class="math-row"><span class="math-label">${slipOdds ? 'ODDS ON THE SLIP' : 'ODDS MULTIPLIED TOGETHER'}</span>
             <span class="odds-american">${legs.length || slipOdds ? esc(slipOdds || totals.american) : '--'}</span></div>
-          <div class="payout-box"><div class="payout-label">${slipPayout ? 'PAYS IF ALL HIT' : (stake ? `ESTIMATED RETURN ON $${stake}` : 'ESTIMATED RETURN PER $5 BET')}</div>
+          <div class="payout-box"><div class="payout-label">${slipPayout ? 'PAYS IF ALL HIT' : (stake ? `ESTIMATED RETURN ON ${dollars(stake)}` : 'ESTIMATED RETURN PER $5 BET')}</div>
             <div class="payout-number">${legs.length || slipPayout ? `$${payout.toFixed(2)}` : '--'}</div>
-            ${slipPayout ? '' : '<div class="payout-profit-line">Your sportsbook may pay less when picks share a game.</div>'}</div>
+            ${slipPayout || name ? '' : '<div class="payout-profit-line">Your sportsbook may pay less when picks share a game.</div>'}</div>
         </div>
         <div class="ticket-actions-group">${placed
-          ? '<button class="btn-ticket secondary" data-wjc="unplace">Undo "bet placed"</button>'
-          : `<button class="btn-ticket b365-btn-green" data-wjc="place" ${legs.length ? '' : 'disabled style="opacity:.5"'}>Mark bet as placed</button>`}</div>
+          ? `<button class="btn-ticket secondary" data-wjc="unplace" data-id="${ticket.id}">Undo "bet placed"</button>`
+          : `<button class="btn-ticket b365-btn-green" data-wjc="place" data-id="${ticket.id}" ${legs.length && !(name && clashOf(day).length) ? '' : 'disabled style="opacity:.5"'}>Mark ${name ? name.toLowerCase() : 'bet'} as placed</button>`}</div>
       </section>`;
   }
 
   function summaryHtml() {
     const legs = legsOf(day);
     const hits = legs.filter(l => gradeOf(day, l).result === 'hit').length;
-    const outcome = ticketResult(day);
-    const placed = placedRow(day);
+    const tickets = ticketsOf(day);
+    const pill = t => {
+      const outcome = ticketResult(day, t);
+      return `<span class="wjc-status ${outcome}">${outcome === 'hit' ? 'All hit' : outcome === 'miss' ? 'Ticket lost' : (t.placed ? 'Bet placed' : 'Not placed yet')}</span>`;
+    };
     return `
       <section class="b365-card wjc-pad">
         <div class="wjc-row"><h2 class="wjc-h">World Juniors tracker</h2>
-          <span class="wjc-status ${outcome}">${outcome === 'hit' ? 'All hit' : outcome === 'miss' ? 'Ticket lost' : (placed ? 'Bet placed' : 'Not placed yet')}</span></div>
+          ${tickets.length === 1 ? pill(tickets[0]) : ''}</div>
         <p class="wjc-sub" style="margin:4px 0 10px">${hits} of ${legs.length} picks hit</p>
         <div class="tracker-overall-track"><div class="tracker-overall-bar" style="width:${legs.length ? hits / legs.length * 100 : 0}%"></div></div>
+        ${tickets.length === 1 ? '' : tickets.map(t => `<div class="wjc-pick"><div class="wjc-row"><strong>${t.name}</strong>${pill(t)}</div>
+          <p class="wjc-sub">${t.legs.length ? `${t.legs.map(l => esc(l.user_name)).join(', ')}. ${t.legs.filter(l => gradeOf(day, l).result === 'hit').length} of ${t.legs.length} hit.` : 'No picks yet.'}${
+            Number(t.placed?.potential_payout) ? ` Pays $${Number(t.placed.potential_payout).toFixed(2)} if all hit.` : ''}</p></div>`).join('')}
         <p class="wjc-sub" style="margin-top:10px">Scores and hits below are typed in by the guys and show on every phone. <a href="${W.gamesUrl}" target="_blank" rel="noopener" style="text-decoration:underline">Official scores on iihf.com</a></p>
       </section>`;
   }
@@ -450,7 +522,7 @@
     const boy = esc(leg.user_name);
     return `<div class="wjc-pick">
       <div class="wjc-row"><strong>${boy}</strong><span class="wjc-status ${result}">${RESULT_WORD[result]}</span></div>
-      <div class="wjc-text">${esc(leg.pick_text)} <span class="wjc-sub">${esc(leg.bet_type)}, ${esc(formatOddsAmericanDisplay(leg.odds))}</span></div>
+      <div class="wjc-text">${esc(leg.pick_text)} <span class="wjc-sub">${ticketTag(leg)}${esc(leg.bet_type)}, ${esc(formatOddsAmericanDisplay(leg.odds))}</span></div>
       ${target ? `<div class="wjc-row"><span class="wjc-sub">${count} of ${target} so far</span><span class="wjc-step">
         <button class="wjc-small" data-wjc="count" data-boy="${boy}" data-by="-1" aria-label="${boy} minus one">−</button><output>${count}</output>
         <button class="wjc-small" data-wjc="count" data-boy="${boy}" data-by="1" aria-label="${boy} plus one">+</button></span></div>
@@ -548,7 +620,9 @@
       const g = d.games.find(x => x.no === Number(form.elements.game.value));
       const others = g ? legsOf(d).filter(l => l.user_name !== form.elements.boy.value && gameOfLeg(d, l) === g) : [];
       form.querySelector('#wjcGameHint').textContent = others.length
-        ? `${others.map(l => l.user_name).join(', ')} already picked this game. Many betting apps won't combine two picks from one game.` : '';
+        ? `${others.map(l => l.user_name).join(', ')} already picked this game. ${others.length > 1
+          ? "A third pick here means the bet can't be split if the betting app refuses it. Please choose another game."
+          : "Many betting apps won't combine two picks from one game."}` : '';
       form.querySelector('#wjcTypeHint').textContent = form.elements.type.value === 'Player Prop'
         ? 'Only pick a player if the betting app offers it. FanDuel only had game bets for Sunday when we checked.' : '';
     };
@@ -562,26 +636,36 @@
       if (!g) return 'Choose a game.';
       if (!v.text.trim()) return 'Enter the pick.';
       if (!odds) return ODDS_HELP;
-      if (placedRow(d)) return 'The bet has been placed, so picks are locked.';
+      if (isSplit(d)) await load(); // two tickets only fit if every phone's picks are counted
+      if (allPlaced(d)) return 'The bet has been placed, so picks are locked.';
       if (gameClosed(d, g)) return 'That game is closed. Choose another one.';
       if (taken(v.boy)) return `${v.boy}'s pick is already locked.`;
-      const ok = await saveLeg({
+      const leg = {
         week_date: d.date, user_name: v.boy, game_title: gameName(g), pick_text: v.text.trim(),
         odds, bet_type: v.type, chirp: v.chirp.trim(), locked: true
-      });
+      };
+      if (isSplit(d) && clashOf(d, [...legsOf(d).filter(l => l.user_name !== v.boy), leg]).includes(g)) {
+        return `There's no ticket left for another pick on ${gameName(g)}. Choose another game.`;
+      }
+      const ok = await saveLeg(leg);
       if (!ok) return NOT_SAVED;
       showToast(`${v.boy}'s pick is in`, 'check');
     });
   }
 
-  function openPlace() {
+  function openPlace(id) {
     const d = day;
+    const ticket = ticketsOf(d).find(t => t.id === id);
+    if (!ticket || ticket.placed) return;
+    const picksOn = t => t.legs.map(l => `${l.user_name}|${pickKey(l)}|${l.odds}`).join();
+    const before = picksOn(ticket);
     const count = legsOf(d).length;
-    const form = openModal('Mark bet as placed', `
-      <p class="wjc-sub">Do this after the bet is in at your sportsbook. It locks everyone's picks.${count < SQUAD.length ? ` <strong>Only ${count} of ${SQUAD.length} picks are in.</strong>` : ''}</p>
+    const form = openModal(`Mark ${ticket.name ? ticket.name.toLowerCase() : 'bet'} as placed`, `
+      ${ticket.name ? `<p><strong>Check that these are the picks on the slip:</strong></p>${ticket.legs.map(l => `<p class="wjc-text">${esc(l.user_name)}: ${esc(l.pick_text)} (${esc(l.game_title)})</p>`).join('')}` : ''}
+      <p class="wjc-sub">Do this after the bet is in at your sportsbook. It locks ${ticket.name ? 'these' : "everyone's"} picks.${count < SQUAD.length ? ` <strong>Only ${count} of ${SQUAD.length} picks are in.</strong>` : ''}</p>
       ${namePicker(d.placer)}
       <div class="form-group"><label class="form-label" for="wjcStake">AMOUNT BET ($)</label>
-        <input id="wjcStake" name="stake" class="nhl-input" inputmode="decimal" autocomplete="off" value="${esc(d.stake ?? '')}"></div>
+        <input id="wjcStake" name="stake" class="nhl-input" inputmode="decimal" autocomplete="off" value="${ticket.stake ? dollars(ticket.stake).slice(1) : ''}"></div>
       <div class="form-group"><label class="form-label" for="wjcSlipOdds">ODDS ON THE SLIP (OPTIONAL)</label>
         <input id="wjcSlipOdds" name="odds" class="nhl-input" maxlength="9" autocomplete="off"></div>
       <div class="form-group"><label class="form-label" for="wjcPayout">PAYOUT ON THE SLIP (OPTIONAL, $)</label>
@@ -595,7 +679,11 @@
       if (!stake) return 'Enter the amount bet, like 30.';
       if (!odds) return ODDS_HELP;
       if (payout === null) return 'Enter the payout as dollars, like 250.00.';
-      const ok = await saveInfo(`wjc-${d.date}`, d.date, { event: 'World Juniors' },
+      await load(); // catches anything changed on another phone
+      const latest = ticketsOf(d).find(t => t.id === id);
+      if (latest?.placed) return 'This was already marked as placed.';
+      if (!latest || picksOn(latest) !== before) return 'The picks changed while this was open. Close this and check them against your slip.';
+      const ok = await saveInfo(id, d.date, { event: 'World Juniors', names: latest.legs.map(l => l.user_name) },
         { bettor_name: v.boy, status: 'placed', stake, total_odds: odds, potential_payout: payout });
       if (!ok) return NOT_SAVED;
       showToast('Bet marked as placed', 'check');
@@ -613,8 +701,11 @@
     const legs = legsOf(day);
     if (!legs.length) return showToast('No picks to copy yet', 'alert');
     copyText([`BET THE SHOW: World Juniors, ${day.short}`, `${legs.length} of ${SQUAD.length} picks in`, '',
-      ...legs.map((l, i) => `${i + 1}. ${l.user_name}: ${l.pick_text} (${l.game_title}, ${l.bet_type}, ${formatOddsAmericanDisplay(l.odds)})`),
-      '', `Odds multiplied together: ${calculateParlayTotals(legs, 5).american}`, APP_LINK].join('\n'), 'Bet slip copied');
+      ...ticketsOf(day).filter(t => t.legs.length).flatMap(t => [
+        ...(t.name ? [`${t.name.toUpperCase()}${t.stake ? `, ${dollars(t.stake)}` : ''}`] : []),
+        ...t.legs.map((l, i) => `${i + 1}. ${l.user_name}: ${l.pick_text} (${l.game_title}, ${l.bet_type}, ${formatOddsAmericanDisplay(l.odds)})`),
+        '', `Odds multiplied together: ${calculateParlayTotals(t.legs, 5).american}`, ...(t.name ? [''] : [])]),
+      APP_LINK].join('\n'), 'Bet slip copied');
   }
   function copyReminder() {
     const missing = SQUAD.filter(b => !legOf(day, b.name)).map(b => b.name);
@@ -667,13 +758,25 @@
         // Picks may have locked while this was open
         legClosed(d, legOf(d, name) || leg) ? `${name}'s pick is locked now, so it can't be removed.` : removeLeg(d.date, name));
     },
-    place: () => openPlace(),
-    unplace: () => {
-      const d = day, row = placedRow(d);
+    place: el => openPlace(el.dataset.id),
+    split: () => {
+      const d = day, split = isSplit(d);
+      const half = d.stake ? ` ${dollars(d.stake / 2)}` : '', full = d.stake ? ` ${dollars(d.stake)}` : '';
+      ask(split ? `Go back to one${full} ticket` : `Split into two${half} tickets`,
+        split ? 'All the picks go back on one ticket, on every phone.' : "The app shares the picks over two tickets, on every phone. Nobody's pick changes.",
+        split ? 'One ticket' : 'Split', async () => {
+          await load(); // catches a bet placed on another phone
+          if (ticketsOf(d).some(t => t.placed)) return 'A bet is already marked as placed. Undo that first.';
+          if (!split && clashOf(d).length) return "It can't be split while a game has more than two picks.";
+          return saveInfo(`wjc-split-${d.date}`, d.date, { tickets: split ? 1 : 2 });
+        });
+    },
+    unplace: el => {
+      const d = day, id = el.dataset.id, row = placedInfo(id);
       if (!row) return;
       const { bettor_name, stake, total_odds, potential_payout } = row;
       ask('Undo "bet placed"', "This doesn't cancel the bet at your sportsbook. Picks open again until they lock.", 'Undo', () =>
-        saveInfo(`wjc-${d.date}`, d.date, { event: 'World Juniors' }, { bettor_name, stake, total_odds, potential_payout, status: 'building' }));
+        saveInfo(id, d.date, { event: 'World Juniors' }, { bettor_name, stake, total_odds, potential_payout, status: 'building' }));
     },
     copy: copySlip,
     chirp: copyReminder,

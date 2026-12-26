@@ -4,6 +4,7 @@
  * OFF: set enabled to false. The normal Friday NHL app comes back as it was.
  * It also turns itself off at endsAt.
  * "no" is the IIHF game number. "live" is the Sofascore number for their free score box.
+ * A day is one ticket. The guys can split it into two half-price tickets in the app; "tickets: 2" on a day starts it that way.
  * placer, stake or lockAt can be null: the screens then say "To be confirmed".
  */
 window.WJC = {
