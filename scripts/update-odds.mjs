@@ -72,7 +72,14 @@ export function pickMarkets(all) {
   return kept;
 }
 
-const american = d => (d >= 2 ? `+${Math.round((d - 1) * 100)}` : `-${Math.round(100 / (d - 1))}`);
+const fromDecimal = d => (d >= 2 ? `+${Math.round((d - 1) * 100)}` : `-${Math.round(100 / (d - 1))}`);
+
+// The app's own American price when it gives one that agrees with the decimal price, so -900 doesn't become -901
+function american({ price, us }) {
+  const n = Number(us);
+  const same = Math.abs(n) >= 100 && Math.abs((n > 0 ? 1 + n / 100 : 1 + 100 / -n) - price) < price * 0.01;
+  return same ? (n > 0 ? `+${n}` : `${n}`) : fromDecimal(price);
+}
 
 /** Turns one bookmaker's markets for a game into what the app reads. Anything unclear is left out. */
 export function readGame(book, match, markets) {
@@ -81,23 +88,23 @@ export function readGame(book, match, markets) {
     const def = markets[id];
     const side = (...names) => {
       const p = m.outcomes?.[names.map(n => def.outcomes[n]).find(x => x !== undefined)]?.players?.['0'];
-      return p && p.active !== false && Number(p.price) > 1.001 && Number(p.price) < 1000 ? { price: Number(p.price), main: !!p.mainLine } : null;
+      return p && p.active !== false && Number(p.price) > 1.001 && Number(p.price) < 1000 ? { price: Number(p.price), us: p.priceAmerican, main: !!p.mainLine } : null;
     };
     return { ...def, home: side('1', 'home'), away: side('2', 'away'), tie: side('x', 'draw', 'tie'), over: side('over'), under: side('under') };
   });
   const { home, away } = match;
   const out = {};
   const win = seen.find(m => m.kind === 'winner' && m.home && m.away);
-  if (win) out.winner = { odds: { [home]: american(win.home.price), [away]: american(win.away.price) } };
+  if (win) out.winner = { odds: { [home]: american(win.home), [away]: american(win.away) } };
   const three = seen.find(m => m.kind === 'winner60' && m.home && m.away && m.tie);
-  if (three) out.winner60 = { odds: { [home]: american(three.home.price), [away]: american(three.away.price), tie: american(three.tie.price) } };
+  if (three) out.winner60 = { odds: { [home]: american(three.home), [away]: american(three.away), tie: american(three.tie) } };
 
   // One line each: overtime counted first, then the bookmaker's main line, then the most even one
   const best = (kind, a, b) => seen.filter(m => m.kind === kind && m[a] && m[b] && Number.isFinite(m.line))
     .sort((x, y) => (x.note ? 1 : 0) - (y.note ? 1 : 0) || (y[a].main ? 1 : 0) - (x[a].main ? 1 : 0)
       || Math.abs(x[a].price - x[b].price) - Math.abs(y[a].price - y[b].price))[0];
   const total = best('total', 'over', 'under');
-  if (total) out.total = { line: total.line, note: total.note, odds: { over: american(total.over.price), under: american(total.under.price) } };
+  if (total) out.total = { line: total.line, note: total.note, odds: { over: american(total.over), under: american(total.under) } };
   const spread = best('spread', 'home', 'away');
   // The line belongs to the first team. Giving goals must pay more than just winning, and getting goals less.
   // If not, the line was read the wrong way round, so leave it out.
@@ -105,7 +112,7 @@ export function readGame(book, match, markets) {
     ? spread.home.price > win.home.price && spread.away.price < win.away.price
     : spread.home.price < win.home.price && spread.away.price > win.away.price);
   if (signFits) {
-    out.spread = { line: { [home]: spread.line, [away]: -spread.line }, note: spread.note, odds: { [home]: american(spread.home.price), [away]: american(spread.away.price) } };
+    out.spread = { line: { [home]: spread.line, [away]: -spread.line }, note: spread.note, odds: { [home]: american(spread.home), [away]: american(spread.away) } };
   }
   return Object.keys(out).length ? out : null;
 }
@@ -177,10 +184,11 @@ async function main() {
     const leagues = [...new Set(Object.values(fixtures).map(f => f.tournamentId))].slice(0, 5);
     state.report = { fixtures: Object.values(fixtures).map(f => f.no), books: {} };
     if (leagues.length) {
-      const survey = !state.surveyed; // the very first time, see what every app has
+      const survey = !state.surveyed || state.lookAgain !== 2; // the very first time, see what every app has
       const books = survey ? BOOKS : booksToAsk(state, firstLook);
       let saved = false;
-      if (survey) {
+      state.lookAgain = 2;
+      if (!state.everyApp) {
         state.everyApp = {};
         for (const [id, f] of Object.entries(fixtures).filter(([, f]) => open.includes(f.no)).slice(0, 4)) {
           const books = (await get('odds', { fixtureId: id })).bookmakerOdds || {};
@@ -194,6 +202,8 @@ async function main() {
           if (!match || !open.includes(match.no) || Date.parse(f.startTime) < Date.now()) continue;
           const odds = readGame(f.bookmakerOdds?.[slug], match, state.markets);
           if (odds) result[match.no] = odds;
+          const own = f.bookmakerOdds?.[slug];
+          if (own) state.raw = { ...state.raw, [`${slug} ${match.no}`]: { on: own.bookmakerIsActive, suspended: own.suspended, updatedAt: f.updatedAt, winner: own.markets?.[151] } };
           seen[match.no] = Object.keys(f.bookmakerOdds?.[slug]?.markets || {}).slice(0, 60).join(' ');
         }
         state.report.books[slug] = Object.keys(result).map(Number);
