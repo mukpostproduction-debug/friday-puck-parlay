@@ -10,6 +10,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: write # to start the next run when this one has to leave
 jobs:
   odds:
     runs-on: ubuntu-latest
@@ -19,7 +20,8 @@ jobs:
       - run: node scripts/update-odds.mjs
         env:
           ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
           STARTED_BY: ${{ github.event_name }}
-          STAY_MINUTES: '335'
+          STAY_MINUTES: '2'
           IS_VARIABLE: ${{ vars.ODDSPAPI_KEY != '' }}
           SHOW_IN_APP: 'yes' # 'no' takes the odds out of the app within a minute or two of saving this on main
