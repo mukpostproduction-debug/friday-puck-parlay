@@ -17,6 +17,8 @@ const STATE_ID = 'odds-state-wjc2027'; // not "wjc-…", so phones don't downloa
 export const BOOKS = [['playnow', 'PlayNow'], ['bet99', 'BET99'], ['sportsinteraction', 'Sports Interaction']];
 // Markets whose id is known. Other lines of the same kind are found by matching these.
 const KNOWN = { winner: 151, winner60: 153, spread: 15228, spread60: 1580, total: 15178, total60: 1530 };
+// false: look and take notes, but show nothing in the app. Turn on once real odds have been compared with the betting app.
+const SHOW_IN_APP = process.env.SHOW_IN_APP === 'yes';
 const MINUTE = 60000;
 
 export function readConfig() {
@@ -187,7 +189,7 @@ async function main() {
         if (survey) state.surveyed = { ...state.surveyed, [slug]: { markets: seen, odds: result } };
         // One app at a time, so every price on screen is from the same place
         if (!saved && (Object.keys(result).length || slug === books.at(-1)[0])) {
-          await writeRow('wjc-odds', { source: label, updatedAt: new Date().toISOString(), games: result });
+          if (SHOW_IN_APP) await writeRow('wjc-odds', { source: label, updatedAt: new Date().toISOString(), games: result });
           state.book = Object.keys(result).length ? slug : null;
           saved = true;
           if (!survey) break;
