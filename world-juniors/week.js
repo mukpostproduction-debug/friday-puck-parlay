@@ -473,7 +473,7 @@
     </div>`;
   }
 
-  const ticketTag = leg => { const name = ticketOf(day, leg)?.name; return name ? `${name} • ` : ''; };
+  const ticketTag = leg => { const name = !day.notBet && ticketOf(day, leg)?.name; return name ? `${name} • ` : ''; };
 
   // Betting apps don't always let two picks from one game go in the same parlay
   function sharedGamesHtml(legs) {
