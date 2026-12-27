@@ -8933,7 +8933,7 @@ function setupEvents() {
   });
 }
 
-const APP_BUILD_VERSION = '7.23';
+const APP_BUILD_VERSION = '7.24';
 
 async function checkLiveAppVersion() {
   try {

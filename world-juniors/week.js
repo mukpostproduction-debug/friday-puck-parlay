@@ -174,9 +174,9 @@
   const clashOf = (d, legs = legsOf(d)) => shareOut(d, legs, isSplit(d) ? splitIds(d).map(placedInfo) : []).clash;
 
   function gameClosed(d, g) {
-    return now() >= Date.parse(g.start) || (!!d.lockAt && now() >= Date.parse(d.lockAt));
+    return !!d.notBet || now() >= Date.parse(g.start) || (!!d.lockAt && now() >= Date.parse(d.lockAt));
   }
-  const dayClosed = d => d.games.every(g => gameClosed(d, g));
+  const dayClosed = d => !!d.notBet || d.games.every(g => gameClosed(d, g));
   function legClosed(d, leg) {
     const g = gameOfLeg(d, leg);
     return !!ticketOf(d, leg)?.placed || (g ? gameClosed(d, g) : dayClosed(d));
@@ -203,6 +203,7 @@
   // A result belongs to one exact pick, so changing the pick clears it
   const pickKey = leg => [leg.game_title, leg.bet_type, leg.pick_text].join('|');
   function gradeOf(d, leg) {
+    if (d.notBet) return { count: 0, result: 'pending' };
     const saved = readInfo(`wjc-pick-${d.date}-${leg.user_name}`);
     return saved.pick === pickKey(leg)
       ? { count: saved.count || 0, result: saved.result || 'pending' }
@@ -261,7 +262,7 @@
   // Current odds beside a pick, until its bet is placed or its game starts
   function liveOddsHtml(leg) {
     const g = gameOfLeg(day, leg), data = oddsNow();
-    if (!g || !data || !MARKETS[leg.bet_type] || ticketOf(day, leg)?.placed || now() >= Date.parse(g.start)) return '';
+    if (day.notBet || !g || !data || !MARKETS[leg.bet_type] || ticketOf(day, leg)?.placed || now() >= Date.parse(g.start)) return '';
     const current = optionsFor(g, leg.bet_type).find(o => o.text === leg.pick_text)?.odds;
     return `<p class="wjc-sub wjc-now">${current
       ? `Now <strong>${esc(formatOddsAmericanDisplay(current))}</strong> (${oddsFrom(data)})`
@@ -376,7 +377,18 @@
   const daysHtml = () => `<div class="wjc-days">${W.days.map(d =>
     `<button data-wjc="day" data-id="${d.date}" aria-pressed="${d === day}">${esc(d.short)}</button>`).join('')}</div>`;
 
+  const countedDays = () => W.days.filter(d => !d.notBet);
+  // A day nobody bet on: what happened, and the way to the next day
+  function notBetHtml() {
+    const next = countedDays().find(d => d.date > day.date);
+    return `<section class="b365-card wjc-pad">
+      <h2 class="wjc-h">${esc(day.label)}: no bet placed</h2>
+      <p style="margin-top:8px">${esc(day.notBet)}</p>
+      ${next ? `<button class="nhl-action-btn primary" style="margin-top:12px;width:100%" data-wjc="day" data-id="${next.date}">Go to ${esc(next.label)}'s picks</button>` : ''}
+    </section>`;
+  }
   function picksHtml() {
+    if (day.notBet) return `${notBetHtml()}<section class="legs-list" aria-label="Picks">${SQUAD.map(cardHtml).join('')}</section>`;
     const legs = legsOf(day);
     const tickets = ticketsOf(day);
     const split = tickets.length > 1;
@@ -447,7 +459,7 @@
     const closed = legClosed(day, leg);
     const grade = gradeOf(day, leg).result;
     return `<div class="leg-card-nhl locked">
-      ${top(grade === 'pending' ? `<span class="leg-status-tag locked">${closed ? 'LOCKED' : 'PICK IN'}</span>`
+      ${top(grade === 'pending' ? `<span class="leg-status-tag ${day.notBet ? 'waiting' : 'locked'}">${day.notBet ? 'NOT BET' : closed ? 'LOCKED' : 'PICK IN'}</span>`
         : `<span class="wjc-status ${grade}">${RESULT_WORD[grade]}</span>`)}
       <div class="leg-pick-box"><div class="wjc-text"><div class="matchup-tag">${ticketTag(leg)}${esc(leg.game_title)} • ${esc(leg.bet_type)}</div>
         <div class="pick-headline">${esc(leg.pick_text)}</div></div>
@@ -518,6 +530,7 @@
   }
 
   function summaryHtml() {
+    if (day.notBet) return notBetHtml();
     const legs = legsOf(day);
     const hits = legs.filter(l => gradeOf(day, l).result === 'hit').length;
     const tickets = ticketsOf(day);
@@ -569,6 +582,8 @@
     const { count, result } = gradeOf(day, leg);
     const target = targetOf(leg);
     const boy = esc(leg.user_name);
+    if (day.notBet) return `<div class="wjc-pick"><div class="wjc-row"><strong>${boy}</strong><span class="wjc-status">Not bet</span></div>
+      <div class="wjc-text">${esc(leg.pick_text)} <span class="wjc-sub">${esc(leg.bet_type)}, ${esc(formatOddsAmericanDisplay(leg.odds))}</span></div></div>`;
     return `<div class="wjc-pick">
       <div class="wjc-row"><strong>${boy}</strong><span class="wjc-status ${result}">${RESULT_WORD[result]}</span></div>
       <div class="wjc-text">${esc(leg.pick_text)} <span class="wjc-sub">${ticketTag(leg)}${esc(leg.bet_type)}, ${esc(formatOddsAmericanDisplay(leg.odds))}</span></div>
@@ -584,11 +599,11 @@
   function recordHtml() {
     const tally = SQUAD.map(b => {
       const t = { hit: 0, miss: 0, push: 0, pending: 0 };
-      W.days.forEach(d => { const l = legOf(d, b.name); if (l) t[gradeOf(d, l).result]++; });
+      countedDays().forEach(d => { const l = legOf(d, b.name); if (l) t[gradeOf(d, l).result]++; });
       return { name: b.name, ...t };
     });
     return `<section class="b365-card wjc-pad"><h2 class="wjc-h">World Juniors record</h2>
-      <p class="wjc-sub" style="margin-bottom:8px">Both days. This doesn't count toward the NHL standings.</p>
+      <p class="wjc-sub" style="margin-bottom:8px">${countedDays().length === W.days.length ? 'Both days' : `${countedDays().map(d => esc(d.label)).join(' and ')} only`}. This doesn't count toward the NHL standings.</p>
       <table class="wjc-table"><thead><tr><th>Name</th><th>Hit</th><th>Missed</th><th>Push</th><th>Pending</th></tr></thead>
       <tbody>${tally.map(t => `<tr><td>${t.name}</td><td>${t.hit}</td><td>${t.miss}</td><td>${t.push}</td><td>${t.pending}</td></tr>`).join('')}</tbody></table></section>`;
   }
@@ -831,7 +846,7 @@
     const d = day;
     inTurn(() => {
       const leg = legOf(d, name);
-      if (!leg) return;
+      if (!leg || d.notBet) return;
       const before = gradeOf(d, leg);
       return report(saveInfo(`wjc-pick-${d.date}-${name}`, d.date, { ...before, ...edit(before, targetOf(leg)), pick: pickKey(leg) }));
     });

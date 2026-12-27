@@ -5,6 +5,7 @@
  * It also turns itself off at endsAt.
  * "no" is the IIHF game number. "live" is the Sofascore number for their free score box.
  * A day is one ticket. The guys can split it into two half-price tickets in the app; "tickets: 2" on a day starts it that way.
+ * notBet: a day nobody bet on. The picks stay on screen, locked, and count for nothing. The text says why.
  * placer, stake or lockAt can be null: the screens then say "To be confirmed".
  */
 window.WJC = {
@@ -18,7 +19,8 @@ window.WJC = {
       short: 'Sun, Dec 27',
       showUntil: '2026-12-28T06:00:00-05:00', // then the app opens on Tuesday
       placer: 'Edward', // next after Alex, who placed Dec 18
-      stake: 15,        // the whole ticket: $30 for the week, split over two days
+      stake: 15,        // the whole ticket
+      notBet: "Sunday's $15 moves to Tuesday, and Sunday's picks don't count.",
       lockAt: '2026-12-27T12:30:00-05:00',
       games: [
         { no: 5, live: 17314624, a: 'LAT', b: 'CZE', start: '2026-12-27T18:00:00Z', venue: 'Edmonton' },
@@ -33,7 +35,7 @@ window.WJC = {
       short: 'Tue, Dec 29',
       showUntil: '2026-12-31T06:00:00-05:00',
       placer: 'Ben',
-      stake: 15,
+      stake: 30, // the whole week's money, because Sunday wasn't bet
       lockAt: '2026-12-29T12:30:00-05:00',
       games: [
         { no: 11, live: 17314631, a: 'SUI', b: 'CZE', start: '2026-12-29T18:00:00Z', venue: 'Edmonton' },
