@@ -17,7 +17,9 @@ const STATE_ID = 'odds-state-wjc2027'; // not "wjc-…", so phones don't downloa
 const BOOK = 'bet99', BOOK_NAME = 'BET99';
 // Games whose odds were compared with that app's own site. Only these are shown. For the rest, people type the odds.
 // Not 5 (Latvia v Czechia): OddsPapi has a price, but BET99's site doesn't list the game.
-export const CHECKED = [6, 7, 8, 11, 12];
+export const CHECKED = [6, 7, 8, 11, 12, 13, 14];
+// Bets that app's site didn't offer when compared, so a price for them can't be trusted: Norway v Canada had no winner
+const NOT_OFFERED = { 13: ['winner', 'winner60'] };
 // Markets whose id is known. Other lines of the same kind are found by matching these.
 const KNOWN = { winner: 151, winner60: 153, spread: 15228, spread60: 1580, total: 15178, total60: 1530 };
 // false: look and take notes, but show nothing in the app. Turn on once real odds have been compared with the betting app.
@@ -217,8 +219,8 @@ async function main() {
       state.odds = result; // every game, for comparing with the app's site before adding it to CHECKED
       state.report.odds = Object.keys(result).map(Number);
       // Only the kinds of bet that were compared: no 60-minute puckline or total standing in
-      const compared = game => Object.fromEntries(Object.entries(game).filter(([, bet]) => !bet.note));
-      const shown = Object.fromEntries(Object.entries(result).filter(([no]) => CHECKED.includes(Number(no))).map(([no, game]) => [no, compared(game)]));
+      const compared = (no, game) => Object.fromEntries(Object.entries(game).filter(([kind, bet]) => !bet.note && !NOT_OFFERED[no]?.includes(kind)));
+      const shown = Object.fromEntries(Object.entries(result).filter(([no]) => CHECKED.includes(Number(no))).map(([no, game]) => [no, compared(no, game)]));
       state.report.shown = Object.keys(shown).map(Number);
       if (SHOW_IN_APP && await stillMine()) await writeRow('wjc-odds', { source: BOOK_NAME, updatedAt: new Date().toISOString(), games: shown });
     }
