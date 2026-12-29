@@ -174,18 +174,20 @@
   const clashOf = (d, legs = legsOf(d)) => shareOut(d, legs, isSplit(d) ? splitIds(d).map(placedInfo) : []).clash;
 
   function gameClosed(d, g) {
-    return !!d.notBet || now() >= Date.parse(g.start) || (!!d.lockAt && now() >= Date.parse(d.lockAt));
+    return !!d.notBet || !!d.groupSlip || now() >= Date.parse(g.start) || (!!d.lockAt && now() >= Date.parse(d.lockAt));
   }
-  const dayClosed = d => !!d.notBet || d.games.every(g => gameClosed(d, g));
+  const dayClosed = d => !!d.notBet || !!d.groupSlip || d.games.every(g => gameClosed(d, g));
   function legClosed(d, leg) {
     const g = gameOfLeg(d, leg);
     return !!ticketOf(d, leg)?.placed || (g ? gameClosed(d, g) : dayClosed(d));
   }
 
-  // Scores: a live feed wins when there is one, otherwise what the guys typed in
+  // Scores: a live feed wins when there is one, otherwise what the guys typed in, or settled groupSlip defaults
   function scoreOf(g) {
+    const owner = W.days.find(d => d.games.some(x => x.no === g.no));
+    const fallback = owner?.groupSlip?.scores?.[g.no] || {};
     const typed = readInfo(`wjc-game-${g.no}`);
-    const s = { a: null, b: null, status: 'pre', ot: false, ...typed, ...(feed[g.no] || {}) };
+    const s = { a: null, b: null, status: 'pre', ot: false, ...fallback, ...typed, ...(feed[g.no] || {}) };
     if (s.status !== 'pre') { s.a = s.a ?? 0; s.b = s.b ?? 0; }
     return s;
   }
@@ -203,7 +205,7 @@
   // A result belongs to one exact pick, so changing the pick clears it
   const pickKey = leg => [leg.game_title, leg.bet_type, leg.pick_text].join('|');
   function gradeOf(d, leg) {
-    if (d.notBet) return { count: 0, result: 'pending' };
+    if (d.notBet || d.groupSlip) return { count: 0, result: 'pending' };
     const saved = readInfo(`wjc-pick-${d.date}-${leg.user_name}`);
     return saved.pick === pickKey(leg)
       ? { count: saved.count || 0, result: saved.result || 'pending' }
@@ -377,7 +379,7 @@
   const daysHtml = () => `<div class="wjc-days">${W.days.map(d =>
     `<button data-wjc="day" data-id="${d.date}" aria-pressed="${d === day}">${esc(d.short)}</button>`).join('')}</div>`;
 
-  const countedDays = () => W.days.filter(d => !d.notBet);
+  const countedDays = () => W.days.filter(d => !d.notBet && !d.groupSlip);
   // A day nobody bet on: what happened, and the way to the next day
   function notBetHtml() {
     const next = countedDays().find(d => d.date > day.date);
@@ -387,8 +389,65 @@
       ${next ? `<button class="nhl-action-btn primary" style="margin-top:12px;width:100%" data-wjc="day" data-id="${next.date}">Go to ${esc(next.label)}'s picks</button>` : ''}
     </section>`;
   }
+
+  // A day bet as a single group slip instead of individual picks
+  function groupSlipPicksHtml() {
+    const gs = day.groupSlip;
+    const hits = gs.legs.filter(l => l.result === 'hit').length;
+    const won = gs.status === 'won';
+    const profit = gs.payout - gs.stake;
+    const next = countedDays().find(d => d.date > day.date);
+    return `
+      <section class="bettor-banner b365-card"><div class="wjc-pad">
+        <div class="wjc-row">
+          <h2 class="wjc-h">${esc(day.label)}'s World Juniors ticket</h2>
+          <span class="wjc-status ${won ? 'hit' : 'miss'}">${won ? `Won $${gs.payout.toFixed(2)}` : 'Lost'}</span>
+        </div>
+        <p class="wjc-sub" style="margin-top:4px">${hits} of ${gs.legs.length} group picks hit${gs.book ? ` on ${esc(gs.book)}` : ''}</p>
+        <dl class="wjc-facts">
+          <div><dt>Placed by</dt><dd>${esc(gs.placer)}</dd></div>
+          ${gs.book ? `<div><dt>Sportsbook</dt><dd>${esc(gs.book)}</dd></div>` : ''}
+          <div><dt>Amount bet</dt><dd>$${gs.stake.toFixed(2)}</dd></div>
+          <div><dt>Parlay odds</dt><dd>${esc(gs.odds)}</dd></div>
+          ${won ? `<div><dt>Cashed</dt><dd>$${gs.payout.toFixed(2)} (+$${profit.toFixed(2)} profit)</dd></div>` : ''}
+        </dl>
+        ${gs.note ? `<p class="wjc-sub" style="margin-top:10px">${esc(gs.note)}</p>` : ''}
+        ${next ? `<button class="nhl-action-btn primary" style="margin-top:12px;width:100%" data-wjc="day" data-id="${next.date}">Go to ${esc(next.label)}'s picks</button>` : ''}
+      </div></section>
+      <section class="sportsbook-ticket b365-card">
+        <div class="ticket-top"><div class="ticket-brand-row"><span class="ticket-logo">${gs.book ? `${esc(gs.book.toUpperCase())} ` : ''}GROUP PARLAY</span>
+          <span class="ticket-badge ${won ? 'ready' : ''}">${won ? `WON • ${hits}/${gs.legs.length} HIT` : `${hits}/${gs.legs.length} HIT`}</span></div>
+          <div class="ticket-date-line">${esc(day.short)}, 2026</div></div>
+        <div class="ticket-legs-box">${gs.legs.map((l, i) => {
+          const g = day.games.find(x => x.no === l.gameNo);
+          const s = g ? scoreOf(g) : null;
+          const scoreLabel = g && s && s.status !== 'pre' ? `${g.a} ${s.a}–${s.b} ${g.b}` : (g ? gameName(g) : '');
+          return `<div class="ticket-leg-row"><span class="t-boy-name">Leg ${i + 1}</span>
+            <span class="t-pick-desc"><strong>${esc(l.pick)}</strong><br><span class="wjc-sub">${esc(scoreLabel)} • ${esc(l.betType)}</span></span>
+            <span class="wjc-status ${l.result}">${RESULT_WORD[l.result] || esc(l.result)}</span></div>`;
+        }).join('')}</div>
+        <div class="ticket-math-section">
+          <div class="math-row"><span class="math-label">${gs.book ? `${esc(gs.book.toUpperCase())} ` : ''}PARLAY ODDS</span>
+            <span class="odds-american">${esc(gs.odds)}</span></div>
+          <div class="payout-box"><div class="payout-label">${won ? `CASHED ON $${gs.stake.toFixed(2)} BET` : `STAKE $${gs.stake.toFixed(2)}`}</div>
+            <div class="payout-number">$${gs.payout.toFixed(2)}</div>
+            ${won ? `<div class="payout-profit-line">+$${profit.toFixed(2)} profit • Rolled into Tuesday's ticket</div>` : ''}</div>
+        </div>
+      </section>
+      <section class="b365-card wjc-pad"><h2 class="wjc-h">${esc(day.label)}'s games</h2>
+        ${day.games.map(g => {
+          const s = scoreOf(g);
+          return `<div class="wjc-pick wjc-row">
+            <div class="wjc-teams">${teamLines(g, s)}</div>
+            <span class="wjc-status">${statusText(g, s)}</span>
+          </div>`;
+        }).join('')}
+      </section>`;
+  }
+
   function picksHtml() {
     if (day.notBet) return `${notBetHtml()}<section class="legs-list" aria-label="Picks">${SQUAD.map(cardHtml).join('')}</section>`;
+    if (day.groupSlip) return groupSlipPicksHtml();
     const legs = legsOf(day);
     const tickets = ticketsOf(day);
     const split = tickets.length > 1;
@@ -396,7 +455,7 @@
     const placers = [...new Set(tickets.filter(t => t.placed).map(t => t.placed.bettor_name))].join(' and ');
     const first = Math.min(...day.games.map(g => Date.parse(g.start)));
     const TBC = 'To be confirmed';
-    const each = day.stake && ` ($${(day.stake / SQUAD.length).toFixed(2)} each)`;
+    const each = day.stake && !day.hidePerPerson ? ` ($${(day.stake / SQUAD.length).toFixed(2)} each)` : '';
     const amount = done ? tickets.map(t => `$${Number(t.placed.stake).toFixed(2)}`).join(' + ')
       : day.stake ? (split ? `2 x $${(day.stake / 2).toFixed(2)}` : `$${day.stake.toFixed(2)}`) + each : TBC;
     const deadline = day.lockAt ? `${torontoTime(day.lockAt)}<br>${bcTime(day.lockAt)}` : TBC;
@@ -405,21 +464,26 @@
     return `
       <section class="bettor-banner b365-card"><div class="wjc-pad">
         <h2 class="wjc-h">${esc(day.label)}'s World Juniors ${split ? 'tickets' : 'ticket'}</h2>
-        <p class="wjc-sub">${now() < cutoff
-          ? `${untilText(cutoff)} until ${day.lockAt ? 'picks lock' : 'the first game'}`
-          : (dayClosed(day) ? 'Picks are closed' : 'Games are under way')}</p>
+        <p class="wjc-sub">${done ? 'Bet placed — all picks locked'
+          : now() < cutoff
+            ? `${untilText(cutoff)} until ${day.lockAt ? 'picks lock' : 'the first game'}`
+            : (dayClosed(day) ? 'Picks are closed' : 'Games are under way')}</p>
         <dl class="wjc-facts">
           <div><dt>${done ? 'Placed by' : 'Placing the bet'}</dt><dd>${esc(done ? placers : day.placer || TBC)}</dd></div>
           <div><dt>${done ? 'Amount bet' : split ? 'Two tickets' : 'Ticket amount'}</dt><dd>${amount}</dd></div>
           <div><dt>Picks lock</dt><dd>${deadline}</dd></div>
         </dl>
-        ${day.lockAt ? `<p class="wjc-sub" style="margin-top:8px">Picks lock at the same moment for everyone: ${lockTimes(day.lockAt)}.</p>`
+        ${day.stakeNote ? `<p class="wjc-sub" style="margin-top:8px">${esc(day.stakeNote)}</p>` : ''}
+        ${done ? '' : day.lockAt ? `<p class="wjc-sub" style="margin-top:8px">Picks lock at the same moment for everyone: ${lockTimes(day.lockAt)}.</p>`
           : '<p class="wjc-sub" style="margin-top:8px">Until a lock time is set, each game closes when it starts.</p>'}
         <div class="progress-labels" style="margin-top:12px"><span class="progress-title">PICKS IN</span><span class="progress-fraction">${legs.length} / ${SQUAD.length}</span></div>
         <div class="progress-track"><div class="progress-bar" style="width:${legs.length / SQUAD.length * 100}%"></div></div>
         <div class="wjc-btns" style="margin-top:12px">
-          <button class="nhl-action-btn secondary" data-wjc="chirp">Copy reminder</button>
-          <button class="nhl-action-btn primary" data-wjc="copy">Copy bet slip</button>
+          ${done
+            ? `<button class="nhl-action-btn secondary" data-wjc="copy">Copy bet slip</button>
+               <button class="nhl-action-btn primary" data-wjc="tab" data-id="tracker">Open Live Tracker</button>`
+            : `<button class="nhl-action-btn secondary" data-wjc="chirp">Copy reminder</button>
+               <button class="nhl-action-btn primary" data-wjc="copy">Copy bet slip</button>`}
         </div>
       </div></section>
       <section class="legs-list" aria-label="Picks">${SQUAD.map(cardHtml).join('')}</section>
@@ -521,7 +585,8 @@
             <span class="odds-american">${legs.length || slipOdds ? esc(slipOdds || totals.american) : '--'}</span></div>
           <div class="payout-box"><div class="payout-label">${slipPayout ? 'PAYS IF ALL HIT' : (stake ? `ESTIMATED RETURN ON ${dollars(stake)}` : 'ESTIMATED RETURN PER $5 BET')}</div>
             <div class="payout-number">${legs.length || slipPayout ? `$${payout.toFixed(2)}` : '--'}</div>
-            ${slipPayout || name ? '' : '<div class="payout-profit-line">Your sportsbook may pay less when picks share a game.</div>'}</div>
+            ${slipPayout && day.payoutNote ? `<div class="payout-profit-line">${esc(day.payoutNote)}</div>`
+              : slipPayout || name ? '' : '<div class="payout-profit-line">Your sportsbook may pay less when picks share a game.</div>'}</div>
         </div>
         <div class="ticket-actions-group">${placed
           ? `<button class="btn-ticket secondary" data-wjc="unplace" data-id="${ticket.id}">Undo "bet placed"</button>`
@@ -531,6 +596,20 @@
 
   function summaryHtml() {
     if (day.notBet) return notBetHtml();
+    if (day.groupSlip) {
+      const gs = day.groupSlip;
+      const hits = gs.legs.filter(l => l.result === 'hit').length;
+      const won = gs.status === 'won';
+      const profit = gs.payout - gs.stake;
+      return `
+        <section class="b365-card wjc-pad">
+          <div class="wjc-row"><h2 class="wjc-h">World Juniors tracker</h2>
+            <span class="wjc-status ${won ? 'hit' : 'miss'}">${won ? `Won $${gs.payout.toFixed(2)}` : 'Ticket lost'}</span></div>
+          <p class="wjc-sub" style="margin:4px 0 10px">${hits} of ${gs.legs.length} group picks hit</p>
+          <div class="tracker-overall-track"><div class="tracker-overall-bar" style="width:${gs.legs.length ? hits / gs.legs.length * 100 : 0}%"></div></div>
+          <p class="wjc-sub" style="margin-top:10px">${esc(gs.placer)} placed a $${gs.stake.toFixed(2)} ${gs.legs.length}-leg group parlay${gs.book ? ` on ${esc(gs.book)}` : ''} @ ${esc(gs.odds)}${won ? ` — cashed $${gs.payout.toFixed(2)} (+$${profit.toFixed(2)} profit)` : ''}.</p>
+        </section>`;
+    }
     const legs = legsOf(day);
     const hits = legs.filter(l => gradeOf(day, l).result === 'hit').length;
     const tickets = ticketsOf(day);
@@ -544,6 +623,7 @@
           ${tickets.length === 1 ? pill(tickets[0]) : ''}</div>
         <p class="wjc-sub" style="margin:4px 0 10px">${hits} of ${legs.length} picks hit</p>
         <div class="tracker-overall-track"><div class="tracker-overall-bar" style="width:${legs.length ? hits / legs.length * 100 : 0}%"></div></div>
+        ${tickets.length === 1 && tickets[0].placed ? `<p class="wjc-sub" style="margin-top:10px"><strong>${esc(tickets[0].placed.bettor_name)}</strong> bet $${Number(tickets[0].placed.stake).toFixed(2)}${tickets[0].placed.total_odds && tickets[0].placed.total_odds !== '--' ? ` (${esc(tickets[0].placed.total_odds)})` : ''}${Number(tickets[0].placed.potential_payout) ? ` • Pays <strong>$${Number(tickets[0].placed.potential_payout).toFixed(2)}</strong> if all hit` : ''}.${day.payoutNote ? `<br>${esc(day.payoutNote)}` : ''}</p>` : ''}
         ${tickets.length === 1 ? '' : tickets.map(t => `<div class="wjc-pick"><div class="wjc-row"><strong>${t.name}</strong>${pill(t)}</div>
           <p class="wjc-sub">${t.legs.length ? `${t.legs.map(l => esc(l.user_name)).join(', ')}. ${t.legs.filter(l => gradeOf(day, l).result === 'hit').length} of ${t.legs.length} hit.` : 'No picks yet.'}${
             Number(t.placed?.potential_payout) ? ` Pays $${Number(t.placed.potential_payout).toFixed(2)} if all hit.` : ''}</p></div>`).join('')}
@@ -552,6 +632,22 @@
   }
 
   function trackerHtml() {
+    if (day.groupSlip) {
+      const gs = day.groupSlip;
+      return `
+        ${day.games.map(g => {
+          const s = scoreOf(g);
+          const groupLegs = gs.legs.filter(l => l.gameNo === g.no);
+          return `<section class="b365-card wjc-pad">
+            <div class="wjc-row"><div class="wjc-teams">${teamLines(g, s)}</div><span class="wjc-status">${statusText(g, s)}</span></div>
+            ${groupLegs.map(l => `<div class="wjc-pick">
+              <div class="wjc-row"><strong>Squad</strong><span class="wjc-status ${l.result}">${RESULT_WORD[l.result] || esc(l.result)}</span></div>
+              <div class="wjc-text">${esc(l.pick)} <span class="wjc-sub">${esc(l.betType)}</span></div>
+            </div>`).join('')}
+          </section>`;
+        }).join('')}
+        ${recordHtml()}`;
+    }
     const legs = legsOf(day);
     const other = legs.filter(l => !gameOfLeg(day, l));
     return `
@@ -602,8 +698,12 @@
       countedDays().forEach(d => { const l = legOf(d, b.name); if (l) t[gradeOf(d, l).result]++; });
       return { name: b.name, ...t };
     });
+    const groupDays = W.days.filter(d => d.groupSlip);
+    const scopeText = countedDays().length === W.days.length
+      ? 'Both days'
+      : `${countedDays().map(d => esc(d.label)).join(' and ')} only${groupDays.length ? ` (${groupDays.map(d => esc(d.label)).join(' and ')} was a group slip)` : ''}`;
     return `<section class="b365-card wjc-pad"><h2 class="wjc-h">World Juniors record</h2>
-      <p class="wjc-sub" style="margin-bottom:8px">${countedDays().length === W.days.length ? 'Both days' : `${countedDays().map(d => esc(d.label)).join(' and ')} only`}. This doesn't count toward the NHL standings.</p>
+      <p class="wjc-sub" style="margin-bottom:8px">${scopeText}. This doesn't count toward the NHL standings.</p>
       <table class="wjc-table"><thead><tr><th>Name</th><th>Hit</th><th>Missed</th><th>Push</th><th>Pending</th></tr></thead>
       <tbody>${tally.map(t => `<tr><td>${t.name}</td><td>${t.hit}</td><td>${t.miss}</td><td>${t.push}</td><td>${t.pending}</td></tr>`).join('')}</tbody></table></section>`;
   }
@@ -846,7 +946,7 @@
     const d = day;
     inTurn(() => {
       const leg = legOf(d, name);
-      if (!leg || d.notBet) return;
+      if (!leg || d.notBet || d.groupSlip) return;
       const before = gradeOf(d, leg);
       return report(saveInfo(`wjc-pick-${d.date}-${name}`, d.date, { ...before, ...edit(before, targetOf(leg)), pick: pickKey(leg) }));
     });

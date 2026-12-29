@@ -6,6 +6,8 @@
  * "no" is the IIHF game number. "live" is the Sofascore number for their free score box.
  * A day is one ticket. The guys can split it into two half-price tickets in the app; "tickets: 2" on a day starts it that way.
  * notBet: a day nobody bet on. The picks stay on screen, locked, and count for nothing. The text says why.
+ * groupSlip: a settled group parlay placed for the whole squad instead of individual picks.
+ * hidePerPerson / stakeNote: hides the automatic per-guy split and adds a short note under the ticket amount.
  * placer, stake or lockAt can be null: the screens then say "To be confirmed".
  */
 window.WJC = {
@@ -20,8 +22,28 @@ window.WJC = {
       showUntil: '2026-12-28T06:00:00-05:00', // then the app opens on Tuesday
       placer: 'Edward', // next after Alex, who placed Dec 18
       stake: 15,        // the whole ticket
-      notBet: "Sunday's $15 moves to Tuesday, and Sunday's picks don't count.",
       lockAt: '2026-12-27T12:30:00-05:00',
+      groupSlip: {
+        status: 'won',
+        book: 'Betway',
+        placer: 'Edward',
+        stake: 15,
+        odds: '-119',
+        payout: 27.67,
+        note: "Bet late as a 4-leg group parlay combining the squad's best picks. All 4 hit — rolling the $27.67 win into Tuesday's $42 ticket.",
+        legs: [
+          { gameNo: 5, pick: 'Czechia to win', betType: 'Match Winner (OT & SO)', result: 'hit' },
+          { gameNo: 6, pick: 'Sweden to win', betType: 'Match Winner (OT & SO)', result: 'hit' },
+          { gameNo: 7, pick: 'Switzerland to win', betType: 'Match Winner (OT & SO)', result: 'hit' },
+          { gameNo: 8, pick: 'Finland to win', betType: 'Match Winner (OT & SO)', result: 'hit' }
+        ],
+        scores: {
+          5: { a: 1, b: 4, status: 'final', ot: false },
+          6: { a: 2, b: 5, status: 'final', ot: false },
+          7: { a: 3, b: 2, status: 'final', ot: false },
+          8: { a: 2, b: 5, status: 'final', ot: false }
+        }
+      },
       games: [
         { no: 5, live: 17314624, a: 'LAT', b: 'CZE', start: '2026-12-27T18:00:00Z', venue: 'Edmonton' },
         { no: 6, live: 17314625, a: 'SVK', b: 'SWE', start: '2026-12-27T20:30:00Z', venue: 'Red Deer' },
@@ -34,8 +56,11 @@ window.WJC = {
       label: 'Tuesday',
       short: 'Tue, Dec 29',
       showUntil: '2026-12-31T06:00:00-05:00',
-      placer: 'Ben',
-      stake: 30, // the whole week's money, because Sunday wasn't bet
+      placer: 'Edward',
+      stake: 42, // two $21 Betway 3-leg parlays, rolling in Sunday's $27.67 win
+      hidePerPerson: true,
+      stakeNote: "Placed on Betway as two $21.00 3-leg parlays (+419 boosted → $131.18 & +680 → $163.86), rolling in Sunday's $27.67 win.",
+      payoutNote: 'Slip 1 ($21 @ +419 boosted): $131.18 • Slip 2 ($21 @ +680): $163.86',
       lockAt: '2026-12-29T15:30:00-05:00',
       games: [
         { no: 11, live: 17314631, a: 'SUI', b: 'CZE', start: '2026-12-29T18:00:00Z', venue: 'Edmonton' },
