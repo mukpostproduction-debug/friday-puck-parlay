@@ -36,7 +36,7 @@ window.WJC = {
       showUntil: '2026-12-31T06:00:00-05:00',
       placer: 'Ben',
       stake: 30, // the whole week's money, because Sunday wasn't bet
-      lockAt: '2026-12-29T12:30:00-05:00',
+      lockAt: '2026-12-29T15:30:00-05:00',
       games: [
         { no: 11, live: 17314631, a: 'SUI', b: 'CZE', start: '2026-12-29T18:00:00Z', venue: 'Edmonton' },
         { no: 12, live: 17314632, a: 'FIN', b: 'USA', start: '2026-12-29T20:30:00Z', venue: 'Red Deer' },
