@@ -40,7 +40,7 @@ window.WJC = {
         scores: {
           5: { a: 1, b: 4, status: 'final', ot: false },
           6: { a: 2, b: 5, status: 'final', ot: false },
-          7: { a: 3, b: 2, status: 'final', ot: false },
+          7: { a: 3, b: 2, status: 'final', ot: true },
           8: { a: 2, b: 5, status: 'final', ot: false }
         }
       },
