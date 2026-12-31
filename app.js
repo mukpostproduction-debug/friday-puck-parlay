@@ -3552,7 +3552,8 @@ function computeSquadAnalytics() {
       // World Juniors: agreed stakes, so never "short". Only the placer's own cash counts against them.
       playerStats[w.bettor].ticketsPlacedCount += 1;
       playerStats[w.bettor].placedAmount += w.ownCash;
-      playerStats[w.bettor].wjcPlaced.push(`${w.short} ($${w.stake})`);
+      playerStats[w.bettor].expectedPlacedAmount += w.ownCash;
+      playerStats[w.bettor].wjcPlaced.push(`${w.short} ($${w.stake}${w.ownCash < w.stake ? `, $${(w.stake - w.ownCash).toFixed(2)} of it from Sunday's win` : ''})`);
     } else if (isSettledWeek && w.bettor && playerStats[w.bettor]) {
       const legsCountForWeek = (w.legs && w.legs.length > 0) ? w.legs.length : SQUAD.length;
       const expectedWeekStake = legsCountForWeek * 5;
@@ -3971,7 +3972,7 @@ function renderStatsView() {
       const turnTagText = p.ticketsPlacedWeeks.length > 0
         ? `Placed ${p.ticketsPlacedWeeks.join(', ')}${p.stakeShortfall > 0 ? ` • -$${p.stakeShortfall} SHORT` : ' • Full $5/guy ✓'}`
         : `$0 Placed Yet • On Deck WK ${p.nextTurnWeekNum}`;
-      const wjcTag = p.wjcPlaced.length > 0 ? `<span class="bpc-turn-tag">${p.wjcPlaced.join(', ')} • $27.67 of Tue from Sun's win</span>` : '';
+      const wjcTag = p.wjcPlaced.length > 0 ? `<span class="bpc-turn-tag">${p.wjcPlaced.join(', ')}</span>` : '';
 
       return `
         <div class="bankroll-player-card ${isPositive ? 'positive' : 'negative'} ${p.stakeShortfall > 0 ? 'has-shortfall' : ''}" onclick="openPlayerProfile('${p.name}')" title="Tap to inspect ${p.name}'s full bankroll & pick history">
@@ -4496,7 +4497,7 @@ window.openPlayerProfile = function(boyName) {
       <div class="profile-stat-box">
         <span class="psb-label">Tickets Placed (${p.ticketsPlacedCount})</span>
         <span class="psb-val">$${p.placedAmount.toFixed(2)}</span>
-        <span class="psb-sub">${placedSummary}</span>
+        <span class="psb-sub" style="white-space:normal;">${placedSummary}</span>
       </div>
       <div class="profile-stat-box">
         <span class="psb-label">Win Rate & Record</span>
