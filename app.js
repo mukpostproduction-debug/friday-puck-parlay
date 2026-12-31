@@ -3268,6 +3268,45 @@ const DEFAULT_STATS_HISTORY = [
   }
 ];
 
+// World Juniors week (Dec 27 and 29, 2026), counted in Squad Stats at Jackson's request.
+// Fixed, settled results: never saved into statsHistory, so week numbers, the bettor rotation and past weeks stay as they are.
+// ownCash: what the placer added. Tuesday's $42 used Sunday's $27.67 win, so that win was never split or owed to anyone.
+// squadLegs: group legs no single guy picked. They count for the squad, not for a player.
+const WORLD_JUNIORS_BETS = [
+  {
+    key: 'wjc-sun', short: 'WJ SUN', name: 'World Juniors Sunday',
+    dateStr: '2026-12-27', bettor: 'Edward', stake: 15, ownCash: 15, totalOdds: '-119', payout: 27.67, result: 'win', rolledOver: true,
+    notes: "Betway group parlay. The $27.67 win was rolled into Tuesday's $42.",
+    legs: [],
+    squadLegs: [
+      { pick: 'Czechia to win (v Latvia)', result: 'hit' },
+      { pick: 'Sweden to win (v Slovakia)', result: 'hit' },
+      { pick: 'Switzerland to win (v Norway)', result: 'hit' },
+      { pick: 'Finland to win (v Germany)', result: 'hit' }
+    ]
+  },
+  {
+    key: 'wjc-tue', short: 'WJ TUE', name: 'World Juniors Tuesday',
+    dateStr: '2026-12-29', bettor: 'Edward', stake: 42, ownCash: 14.33, totalOdds: '+419 and +680', payout: 0, result: 'loss',
+    notes: "Two $21 Betway slips, counted as one night's bet. $27.67 of the $42 came from Sunday's win.",
+    legs: [
+      { boy: 'Ben', pick: 'Czechia -2.5 (v Switzerland)', odds: '-155', result: 'hit', market: 'Puck Line' },
+      { boy: 'Axel', pick: 'Canada -6.5 (v Norway)', odds: '-139', result: 'miss', market: 'Puck Line' },
+      { boy: 'Jackson', pick: 'Norway v Canada over 8.5 goals', odds: '-135', result: 'miss', market: 'Goals' },
+      { boy: 'Will', pick: 'Sweden v Germany under 7.5 goals', odds: '-120', result: 'hit', market: 'Goals' },
+      { boy: 'Alex', pick: 'Sweden to win (v Germany)', odds: '-5000', result: 'hit', market: 'Moneyline' },
+      { boy: 'Edward', pick: 'Finland -1.5 (v USA)', odds: '+340', result: 'miss', market: 'Puck Line' }
+    ],
+    squadLegs: []
+  }
+];
+
+// Every bet that counts in Squad Stats, oldest first
+function getAllStatsBets() {
+  return [...state.statsHistory, ...WORLD_JUNIORS_BETS]
+    .sort((a, b) => String(a.dateStr).localeCompare(String(b.dateStr)));
+}
+
 function initStatsHistory() {
   const saved = localStorage.getItem(STATS_STORAGE_KEY);
   if (saved) {
@@ -3422,7 +3461,7 @@ function resolvePlayerAccolade(p, ctx) {
       pillClass: 'sniper',
       icon: 'sniper',
       statTag: `${p.hits}-${p.misses} (${p.rate}%)`,
-      blurb: `${p.hits} hits across ${p.total} weeks`,
+      blurb: `${p.hits} hits across ${p.total} picks`,
       statClass: 'hit'
     };
   }
@@ -3487,6 +3526,7 @@ function computeSquadAnalytics() {
       plusMoneyHits: 0,
       ticketsPlacedCount: 0,
       ticketsPlacedWeeks: [],
+      wjcPlaced: [],
       placedAmount: 0,
       expectedPlacedAmount: 0,
       stakeShortfall: 0,
@@ -3502,11 +3542,18 @@ function computeSquadAnalytics() {
   const sortedWeeks = [...state.statsHistory].sort((a, b) => a.weekNum - b.weekNum);
   const winningWeeksSummary = [];
 
-  sortedWeeks.forEach(w => {
+  const allBets = getAllStatsBets();
+
+  allBets.forEach(w => {
     const isSettledWeek = w.result === 'win' || w.result === 'loss';
     const weekStake = Number(w.stake || 30);
 
-    if (isSettledWeek && w.bettor && playerStats[w.bettor]) {
+    if (w.key && playerStats[w.bettor]) {
+      // World Juniors: agreed stakes, so never "short". Only the placer's own cash counts against them.
+      playerStats[w.bettor].ticketsPlacedCount += 1;
+      playerStats[w.bettor].placedAmount += w.ownCash;
+      playerStats[w.bettor].wjcPlaced.push(`${w.short} ($${w.stake})`);
+    } else if (isSettledWeek && w.bettor && playerStats[w.bettor]) {
       const legsCountForWeek = (w.legs && w.legs.length > 0) ? w.legs.length : SQUAD.length;
       const expectedWeekStake = legsCountForWeek * 5;
       const diffShort = Math.max(0, expectedWeekStake - weekStake);
@@ -3524,6 +3571,9 @@ function computeSquadAnalytics() {
       if (w.bettor && playerStats[w.bettor]) {
         playerStats[w.bettor].parlaysWon++;
       }
+    }
+
+    if (w.result === 'win' && !w.rolledOver) {
       const weekPayout = (w.payout && w.payout > 0)
         ? Number(w.payout)
         : Number((weekStake * americanToDecimal(w.totalOdds)).toFixed(2));
@@ -3578,7 +3628,7 @@ function computeSquadAnalytics() {
         p.total++;
         p.misses++;
         p.oddsList.push(dec);
-        p.lastMissedPick = `W${w.weekNum} (${leg.pick})`;
+        p.lastMissedPick = `${w.key ? w.short : `W${w.weekNum}`} (${leg.pick})`;
         if (w.result === 'loss') {
           p.parlaysSold++;
         }
@@ -3699,7 +3749,7 @@ function computeSquadAnalytics() {
       sharpshooters = {
         names: leader.name,
         stat: `${leader.rate}% Hit Rate (${leader.hits}/${leader.total} Hits)`,
-        note: `${leader.misses === 0 ? 'Undefeated sole' : 'Sole'} leader in squad accuracy on a ${leader.streakType}${leader.streak} heater!`,
+        note: `${leader.misses === 0 ? 'Undefeated sole' : 'Sole'} leader in squad accuracy${leader.streakType === 'W' ? ` on a W${leader.streak} heater` : `, but on an L${leader.streak} skid`}!`,
         isTie: false,
         list: [leader]
       };
@@ -3759,7 +3809,7 @@ function computeSquadAnalytics() {
   });
 
   // Parlay totals (settled weeks only)
-  const settledWeeks = sortedWeeks.filter(w => w.result === 'win' || w.result === 'loss');
+  const settledWeeks = allBets.filter(w => w.result === 'win' || w.result === 'loss');
   const totalParlays = settledWeeks.length;
   const wonParlays = settledWeeks.filter(w => w.result === 'win').length;
   const lostParlays = settledWeeks.filter(w => w.result === 'loss').length;
@@ -3775,9 +3825,11 @@ function computeSquadAnalytics() {
     return acc + ((w.stake || 30) * americanToDecimal(w.totalOdds));
   }, 0);
   const netPoolProfit = totalWon - totalWagered;
+  const splitWon = totalWon - WORLD_JUNIORS_BETS.reduce((acc, w) => acc + (w.rolledOver ? w.payout : 0), 0);
 
-  let totalLegsCount = list.reduce((acc, p) => acc + p.total, 0);
-  let totalHitsCount = list.reduce((acc, p) => acc + p.hits, 0);
+  const squadLegs = WORLD_JUNIORS_BETS.flatMap(w => w.squadLegs);
+  let totalLegsCount = list.reduce((acc, p) => acc + p.total, 0) + squadLegs.length;
+  let totalHitsCount = list.reduce((acc, p) => acc + p.hits, 0) + squadLegs.filter(l => l.result === 'hit').length;
   let pickWinRate = totalLegsCount > 0 ? ((totalHitsCount / totalLegsCount) * 100).toFixed(1) : "0.0";
   let pickRecordStr = `${totalHitsCount} / ${totalLegsCount} Legs Hit`;
 
@@ -3789,6 +3841,8 @@ function computeSquadAnalytics() {
     anchorData,
     totalWagered,
     totalWon,
+    splitWon,
+    settledWeeksCount,
     netPoolProfit,
     winningWeeksSummary,
     totalLegsCount,
@@ -3836,8 +3890,8 @@ function renderStatsView() {
   }
   const settledSubEl = document.getElementById('statsSettledSub');
   const wageredSubEl = document.getElementById('statsWageredSub');
-  const weeksLabel = data.totalParlays > 1 ? `Weeks 1–${data.totalParlays}` : 'Week 1';
-  if (settledSubEl) settledSubEl.textContent = `${weeksLabel} Locked`;
+  const weeksLabel = `${data.settledWeeksCount > 1 ? `Wks 1–${data.settledWeeksCount}` : 'Wk 1'} + World Jrs`;
+  if (settledSubEl) settledSubEl.textContent = weeksLabel;
   if (wageredSubEl) {
     wageredSubEl.textContent = data.totalWon > 0
       ? `$${data.totalWon.toFixed(2)} Won • $${data.totalWagered.toFixed(0)} Staked`
@@ -3881,13 +3935,13 @@ function renderStatsView() {
   }
 
   if (bankrollKpiStrip) {
-    const perBoyEqualShare = data.totalWon > 0 ? (Math.round(((data.totalWon / SQUAD.length) + 1e-9) * 100) / 100) : 0;
+    const perBoyEqualShare = data.splitWon > 0 ? (Math.round(((data.splitWon / SQUAD.length) + 1e-9) * 100) / 100) : 0;
     const poolRoiPct = data.totalWagered > 0 ? Math.round((data.netPoolProfit / data.totalWagered) * 100) : 0;
     bankrollKpiStrip.innerHTML = `
       <div class="bankroll-kpi-box">
         <span class="bkpi-label">Total Tickets Placed</span>
         <span class="bkpi-val">$${data.totalWagered.toFixed(2)}</span>
-        <span class="bkpi-sub">${data.totalParlays} Friday Ticket${data.totalParlays === 1 ? '' : 's'} Staked</span>
+        <span class="bkpi-sub">${data.totalParlays} Ticket${data.totalParlays === 1 ? '' : 's'} Staked</span>
       </div>
       <div class="bankroll-kpi-box">
         <span class="bkpi-label">Total Parlay Winnings</span>
@@ -3897,7 +3951,7 @@ function renderStatsView() {
       <div class="bankroll-kpi-box">
         <span class="bkpi-label">Equal Payout / Guy</span>
         <span class="bkpi-val ${perBoyEqualShare > 0 ? 'green' : ''}">$${perBoyEqualShare.toFixed(2)}</span>
-        <span class="bkpi-sub">${data.totalWon > 0 ? `$${data.totalWon.toFixed(2)} ÷ 6 Guys` : 'Split equally on win'}</span>
+        <span class="bkpi-sub">${data.splitWon > 0 ? `$${data.splitWon.toFixed(2)} ÷ 6 Guys` : 'Split equally on win'}</span>
       </div>
       <div class="bankroll-kpi-box">
         <span class="bkpi-label">Net Squad Profit</span>
@@ -3914,9 +3968,10 @@ function renderStatsView() {
       const netStr = formatSignedCurrency(p.netPoolPL);
       const placedStr = p.placedAmount > 0 ? `-$${p.placedAmount.toFixed(2)}` : '$0.00';
       const earnedStr = p.earningsShare > 0 ? `+$${p.earningsShare.toFixed(2)}` : '$0.00';
-      const turnTagText = p.ticketsPlacedCount > 0
+      const turnTagText = p.ticketsPlacedWeeks.length > 0
         ? `Placed ${p.ticketsPlacedWeeks.join(', ')}${p.stakeShortfall > 0 ? ` • -$${p.stakeShortfall} SHORT` : ' • Full $5/guy ✓'}`
         : `$0 Placed Yet • On Deck WK ${p.nextTurnWeekNum}`;
+      const wjcTag = p.wjcPlaced.length > 0 ? `<span class="bpc-turn-tag">${p.wjcPlaced.join(', ')} • $27.67 of Tue from Sun's win</span>` : '';
 
       return `
         <div class="bankroll-player-card ${isPositive ? 'positive' : 'negative'} ${p.stakeShortfall > 0 ? 'has-shortfall' : ''}" onclick="openPlayerProfile('${p.name}')" title="Tap to inspect ${p.name}'s full bankroll & pick history">
@@ -3926,6 +3981,7 @@ function renderStatsView() {
               <div class="bpc-name-wrap">
                 <span class="bpc-name">${p.name}</span>
                 <span class="bpc-turn-tag ${p.stakeShortfall > 0 ? 'shortfall-warn' : (p.ticketsPlacedCount === 0 ? 'pending-turn' : '')}">${turnTagText}</span>
+                ${wjcTag}
               </div>
             </div>
             <span class="bpc-net-pill ${isPositive ? 'green' : 'red'}">${netStr}</span>
@@ -3963,6 +4019,9 @@ function renderStatsView() {
         lines.push(`<strong>💸 Week ${win.weekNum} Cashout Split ($${win.payout.toFixed(2)} ÷ ${win.splitCount} guys = $${shareStr} each):</strong> <strong>${win.bettor}</strong> placed the $${win.stake.toFixed(2)} ticket, keeps his <strong>$${shareStr}</strong> share (<strong>+$${bettorNetOnWeek}</strong> net on W${win.weekNum}), and sends <strong>$${shareStr}</strong> each to ${othersStr}.`);
       });
     }
+    WORLD_JUNIORS_BETS.filter(w => w.rolledOver).forEach(w => {
+      lines.push(`<div style="margin-top:8px;"><strong>${w.name}:</strong> the $${w.payout.toFixed(2)} win was rolled into Tuesday's bet, which lost. Nothing to split, nobody is owed.</div>`);
+    });
     if (shortfallPlayers.length > 0) {
       shortfallPlayers.forEach(sp => {
         const otherCount = SQUAD.length - 1;
@@ -4191,28 +4250,29 @@ function renderHistorySection() {
 
   // Render Week Toggle Pills (newest to oldest)
   if (toggleBar) {
-    const sortedWeeks = [...state.statsHistory].sort((a, b) => b.weekNum - a.weekNum);
+    const sortedWeeks = getAllStatsBets().reverse();
     toggleBar.innerHTML = `
       <div class="h-toggle-scroll">
         ${sortedWeeks.map(w => {
-          const isSelected = state.selectedHistoryWeek === w.weekNum;
-          const hits = w.legs.filter(l => l.result === 'hit').length;
-          const total = w.legs.length;
+          const isSelected = state.selectedHistoryWeek === (w.key || w.weekNum);
+          const legs = [...w.legs, ...(w.squadLegs || [])];
+          const hits = legs.filter(l => l.result === 'hit').length;
+          const total = legs.length;
           const isWin = w.result === 'win';
           const isPending = w.result === 'pending';
           const tagText = isWin ? `${total}/${total} WIN 💥` : (isPending ? `${hits}/${total} LIVE` : `${hits}/${total}`);
           const winClass = isWin ? 'is-win' : '';
           const activeClass = isSelected ? 'active' : '';
           return `
-            <button type="button" class="h-week-toggle-btn ${winClass} ${activeClass}" onclick="selectHistoryWeek(${w.weekNum})">
-              <span>WEEK ${w.weekNum}</span>
+            <button type="button" class="h-week-toggle-btn ${winClass} ${activeClass}" onclick="selectHistoryWeek(${w.key ? `'${w.key}'` : w.weekNum})">
+              <span>${w.key ? w.short : `WEEK ${w.weekNum}`}</span>
               <span class="h-toggle-tag">${tagText}</span>
             </button>
           `;
         }).join('')}
         <button type="button" class="h-week-toggle-btn ${state.selectedHistoryWeek === 'all' ? 'active' : ''}" onclick="selectHistoryWeek('all')">
-          <span>ALL WEEKS</span>
-          <span class="h-toggle-tag">${state.statsHistory.length}</span>
+          <span>ALL BETS</span>
+          <span class="h-toggle-tag">${getAllStatsBets().length}</span>
         </button>
       </div>
     `;
@@ -4220,10 +4280,11 @@ function renderHistorySection() {
 
   // Filter weeks to render
   const weeksToRender = state.selectedHistoryWeek === 'all'
-    ? state.statsHistory
-    : state.statsHistory.filter(w => w.weekNum === state.selectedHistoryWeek);
+    ? getAllStatsBets()
+    : getAllStatsBets().filter(w => (w.key || w.weekNum) === state.selectedHistoryWeek);
 
   DOM.historyWeeksContainer.innerHTML = weeksToRender.map((week) => {
+    if (week.key) return renderWorldJuniorsHistoryCard(week);
     const wIdx = state.statsHistory.findIndex(sw => sw.weekNum === week.weekNum);
     const hitsCount = week.legs.filter(l => l.result === 'hit').length;
     const totalLegs = week.legs.length;
@@ -4268,6 +4329,42 @@ function renderHistorySection() {
   }).join('');
 }
 
+// Same card as an NHL week, but settled for good: no HIT / MISS buttons
+function renderWorldJuniorsHistoryCard(bet) {
+  const legs = [...bet.legs, ...bet.squadLegs];
+  const hits = legs.filter(l => l.result === 'hit').length;
+  const isWin = bet.result === 'win';
+  return `
+    <div class="history-week-card ${isWin ? 'is-winner' : ''}">
+      <div class="history-week-header">
+        <div>
+          <span class="h-week-title">${bet.name.toUpperCase()} • ${formatWeekDateStr(bet.dateStr)}</span>
+          <div class="h-bettor-badge">Bettor: <strong>${bet.bettor}</strong> • $${bet.stake}.00 Stake • Odds: ${bet.totalOdds}</div>
+          <div class="h-bettor-badge">${bet.notes}</div>
+        </div>
+        <span class="h-result-badge ${isWin ? 'win' : 'loss'}">${isWin ? `${getIcon('checkCircle')} TICKET CASHED! ($${bet.payout.toFixed(2)})` : `PARLAY SOLD (${hits}/${legs.length} HITS)`}</span>
+      </div>
+      <div class="history-legs-grid">
+        ${legs.map(leg => `
+          <div class="history-leg-card">
+            <div class="h-leg-top">
+              ${leg.boy
+                ? `<span class="h-leg-boy" style="cursor:pointer; text-decoration:underline; text-decoration-style:dotted;" onclick="openPlayerProfile('${leg.boy}')">${leg.boy}</span>`
+                : '<span class="h-leg-boy">Squad pick</span>'}
+              <span class="h-leg-odds">${leg.odds || ''}</span>
+            </div>
+            <div class="h-leg-pick">${escapeHTML(leg.pick)}</div>
+            <div class="h-leg-toggle-row">
+              <span class="text-[11px] text-zinc-400">Result:</span>
+              <span class="ppr-badge ${leg.result}">${leg.result === 'hit' ? 'HIT ✓' : 'MISS ✕'}</span>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
 // =============================================================================
 // 7B. SQUAD MEMBER PROFILE MODAL & SEASON STATS EXPORT
 // =============================================================================
@@ -4302,18 +4399,19 @@ window.openPlayerProfile = function(boyName) {
   // Gather all historical + active picks for this squad member
   const allPicks = [];
   const sortedWeeks = [...state.statsHistory].sort((a, b) => a.weekNum - b.weekNum);
-  sortedWeeks.forEach(w => {
+  getAllStatsBets().forEach(w => {
     const leg = (w.legs || []).find(l => l.boy === boyName);
     if (leg) {
       allPicks.push({
         weekNum: w.weekNum,
+        label: w.key ? 'WORLD JUNIORS' : '',
         dateStr: w.dateStr,
         bettor: w.bettor,
         pick: leg.pick,
         odds: leg.odds,
         decimal: americanToDecimal(leg.odds),
         result: leg.result || 'pending',
-        market: detectMarketFromPickText(leg.pick)
+        market: leg.market || detectMarketFromPickText(leg.pick)
       });
     }
   });
@@ -4372,7 +4470,7 @@ window.openPlayerProfile = function(boyName) {
   const streakStr = p.total === 0 ? 'Debut' : (p.streak > 0 ? `${p.streakType}${p.streak}` : 'Even');
   const poolNetStr = formatSignedCurrency(p.netPoolPL);
   const placedSummary = p.ticketsPlacedCount > 0
-    ? `${p.ticketsPlacedWeeks.join(', ')} • Next WK ${p.nextTurnWeekNum}`
+    ? `${[...p.ticketsPlacedWeeks, ...p.wjcPlaced].join(', ')} • Next WK ${p.nextTurnWeekNum}`
     : `$0 Placed • On Deck WK ${p.nextTurnWeekNum}`;
 
   body.innerHTML = `
@@ -4430,7 +4528,7 @@ window.openPlayerProfile = function(boyName) {
         return `
           <div class="profile-pick-row">
             <div class="ppr-left">
-              <span class="ppr-week">WEEK ${pk.weekNum} • ${formatWeekDateStr(pk.dateStr)} • ${pk.market.toUpperCase()}</span>
+              <span class="ppr-week">${pk.label || `WEEK ${pk.weekNum}`} • ${formatWeekDateStr(pk.dateStr)} • ${pk.market.toUpperCase()}</span>
               <span class="ppr-pick">${escapeHTML(pk.pick)}</span>
             </div>
             <div class="ppr-right">
@@ -4465,7 +4563,7 @@ window.exportSeasonStatsReport = function() {
   SQUAD.forEach(b => {
     const p = data.players.find(pl => pl.name === b.name);
     if (!p) return;
-    const placedInfo = p.ticketsPlacedCount > 0 ? p.ticketsPlacedWeeks.join(', ') : `On Deck WK ${p.nextTurnWeekNum}`;
+    const placedInfo = p.ticketsPlacedCount > 0 ? [...p.ticketsPlacedWeeks, ...p.wjcPlaced].join(', ') : `On Deck WK ${p.nextTurnWeekNum}`;
     lines.push(`- **${p.name}**: Net Profit **${formatSignedCurrency(p.netPoolPL)}** | Placed: $${p.placedAmount.toFixed(2)} (${placedInfo}) | Payout Split Earned: $${p.earningsShare.toFixed(2)}`);
   });
   lines.push(``);
@@ -4475,10 +4573,13 @@ window.exportSeasonStatsReport = function() {
   });
   lines.push(``);
   lines.push(`## 📅 WEEKLY PARLAY ARCHIVE`);
-  state.statsHistory.forEach(w => {
-    lines.push(`### Week ${w.weekNum} (${w.dateStr}) — Bettor: ${w.bettor} | Stake: $${w.stake} | Odds: ${w.totalOdds} | Status: ${String(w.result).toUpperCase()}`);
+  getAllStatsBets().forEach(w => {
+    lines.push(`### ${w.key ? w.name : `Week ${w.weekNum}`} (${w.dateStr}) — Bettor: ${w.bettor} | Stake: $${w.stake} | Odds: ${w.totalOdds} | Status: ${String(w.result).toUpperCase()}`);
     (w.legs || []).forEach(l => {
       lines.push(`- **${l.boy}**: ${l.pick} (${l.odds}) -> **${String(l.result).toUpperCase()}**`);
+    });
+    (w.squadLegs || []).forEach(l => {
+      lines.push(`- **Squad pick**: ${l.pick} -> **${String(l.result).toUpperCase()}**`);
     });
     lines.push(``);
   });
@@ -8933,7 +9034,7 @@ function setupEvents() {
   });
 }
 
-const APP_BUILD_VERSION = '7.27';
+const APP_BUILD_VERSION = '7.28';
 
 async function checkLiveAppVersion() {
   try {
